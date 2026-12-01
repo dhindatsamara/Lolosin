@@ -1,7 +1,8 @@
 /**
  * Sesi ala Quizizz Lolosin: host membuat sesi berkode, pemain gabung
- * (maks 50 per sesi), host memulai, semua pemain menjawab 10 soal yang
- * sama, leaderboard live ter-update saat pemain mengirim jawaban.
+ * (maks 50 per sesi), host memulai, semua pemain menjawab soal yang
+ * sama (jumlahnya dipilih host saat membuat sesi), leaderboard live
+ * ter-update saat pemain mengirim jawaban.
  *
  * Host adalah fitur premium (dicek lewat lib/premium.ts di halaman
  * host, bukan di sini). Pemain yang ikut main tidak wajib premium.
@@ -38,6 +39,17 @@ import { isSupabaseConfigured, supabase } from './supabase'
 /** Batas pemain per sesi (sesuai default kolom max_players). */
 export const SESSION_MAX_PLAYERS = 50
 
+/**
+ * Pilihan jumlah soal yang bisa dipilih host saat membuat sesi.
+ * Jumlah soal tidak disimpan sebagai kolom tersendiri: ia adalah
+ * panjang array question_ids yang sudah tersimpan di game_sessions,
+ * jadi pilihan ini tidak butuh migrasi apa pun.
+ */
+export const SESSION_QUESTION_COUNTS = [10, 15, 20, 25] as const
+
+/** Jumlah soal bawaan (perilaku lama sebelum ada pilihan jumlah). */
+export const SESSION_DEFAULT_QUESTION_COUNT = 10
+
 /* ------------------------------------------------------------------ */
 /* Tipe                                                                */
 /* ------------------------------------------------------------------ */
@@ -71,6 +83,27 @@ export interface SessionResult<T> {
   ok: boolean
   data?: T
   error?: string
+}
+
+/**
+ * Peran host di sesi ini, diturunkan dari data yang sudah dibagikan ke
+ * semua klien, TANPA kolom baru di game_sessions:
+ * - "Ikut main": ada baris game_players dengan user_id = host_id.
+ *   Baris itu dibuat bersamaan dengan pembuatan sesi (halaman host
+ *   memanggil joinGameSession tepat setelah createGameSession, sebelum
+ *   kode sesi dibagikan ke siapa pun), jadi keputusannya sudah terbaca
+ *   dengan pasti sejak lobi pertama kali terlihat.
+ * - "Host saja": tidak ada baris seperti itu. Host cuma memandu, tidak
+ *   menjawab soal, dan tidak muncul di leaderboard maupun podium.
+ * Karena podium dan leaderboard memang dibentuk dari game_players,
+ * host yang tidak punya baris otomatis tidak terhitung di mana pun,
+ * dan selesainya sesi tidak pernah menunggu host.
+ */
+export function hostIsPlaying(
+  session: GameSessionRow,
+  players: GamePlayerRow[],
+): boolean {
+  return players.some((player) => player.user_id === session.host_id)
 }
 
 /** Payload broadcast jawaban pemain (leaderboard live). */
@@ -186,14 +219,22 @@ function failed<T>(error: string): SessionResult<T> {
 /**
  * Buat sesi baru sebagai host. Soal dipilih sekali di sini dan disimpan
  * sebagai question_ids, supaya semua pemain menjawab soal yang sama.
+ * Jumlah soal mengikuti pilihan host (salah satu dari
+ * SESSION_QUESTION_COUNTS); nilai di luar daftar itu jatuh ke bawaan.
  * Bila kode bentrok (sangat jarang), dicoba lagi sampai 3 kali.
  */
 export async function createGameSession(
   hostId: string,
+  questionCount: number = SESSION_DEFAULT_QUESTION_COUNT,
 ): Promise<SessionResult<GameSessionRow>> {
   if (!isSupabaseConfigured() || !supabase) return NOT_CONFIGURED
   const client = supabase
-  const questionIds = pickGameQuestionIds()
+  const count = (SESSION_QUESTION_COUNTS as readonly number[]).includes(
+    questionCount,
+  )
+    ? questionCount
+    : SESSION_DEFAULT_QUESTION_COUNT
+  const questionIds = pickGameQuestionIds(count)
   if (questionIds.length === 0) {
     return failed('Bank soal lagi kosong, coba lagi nanti ya.')
   }

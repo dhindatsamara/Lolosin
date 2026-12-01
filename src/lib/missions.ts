@@ -9,6 +9,16 @@
  * boleh muncul di hari lain (v2.11; sebelumnya misi 'simulasi-1'
  * masuk rotasi harian padahal eventnya mingguan).
  *
+ * Misi Tryout Kilat ('tryout-1') HANYA muncul TEPAT 2 hari per minggu
+ * (Senin-Sabtu, tidak pernah Minggu karena sudah ada misi Akbar) dan
+ * maksimal 1x sehari (v2.15.4). Alasannya: batas akun free cuma 10
+ * Tryout Kilat per bulan, jadi misi harian yang minta 2 Kilat sehari
+ * tidak masuk akal; misi 'kilat-2' dihapus dan diganti drill TKP.
+ * Dua hari Kilat dipilih deterministik dari hari Senin minggu itu,
+ * jadi semua pengguna dapat hari Kilat yang sama di minggu yang sama.
+ * Bila semua misi Kilat dikerjakan, totalnya 2 per minggu (sekitar
+ * 8-9 per bulan), masih muat di batas free.
+ *
  * Progres misi disimpan di store (`missions`) dan di-reset saat tanggal
  * berganti. Reward XP diklaim manual lewat tombol klaim di dashboard
  * (lihat `claimMission` di `src/lib/gamification.ts`).
@@ -121,12 +131,13 @@ export const MISSION_POOL: MissionDef[] = [
     deskripsi: 'Rasain deg-degan Tryout Kilat 30 soal.',
   },
   {
-    id: 'kilat-2',
-    kind: 'tryout',
-    target: 2,
-    xp: 40,
-    judul: 'Selesaikan 2 Tryout Kilat',
-    deskripsi: 'Dua sesi Tryout Kilat 30 soal. Sehari dua kali, makin tajam.',
+    id: 'drill-tkp',
+    kind: 'drillMateri',
+    materi: 'TKP',
+    target: 1,
+    xp: 15,
+    judul: 'Kerjakan 1 drill TKP',
+    deskripsi: 'Asah penalaran dan karakter ASN-mu.',
   },
 ]
 
@@ -193,11 +204,42 @@ function mulberry32(seed: number): () => number {
  * 3 misi untuk tanggal `YYYY-MM-DD` tertentu. Deterministik: tanggal
  * yang sama selalu menghasilkan set yang sama. Di hari Minggu, misi
  * Tryout Akbar mengisi slot pertama dan 2 slot sisanya dari rotasi
- * pool (jadi total tetap 3).
+ * pool (jadi total tetap 3). Misi Tryout Kilat ('tryout-1') hanya
+ * muncul di TEPAT 2 hari per minggu (Senin-Sabtu): dua hari itu
+ * dipilih deterministik dari hari Senin minggu yang sama (seed
+ * tanggal Senin), jadi tanggal yang sama di minggu yang sama selalu
+ * menghasilkan hari Kilat yang sama. Di hari Kilat, tryout-1 mengisi
+ * slot pertama dan 2 slot sisanya dari rotasi pool tanpa tryout-1;
+ * di hari lain, ketiga slot dari rotasi pool tanpa tryout-1.
  */
 export function getDailyMissions(date: string): MissionDef[] {
+  // Hari dalam minggu atas tanggal kalender (diparse sebagai UTC
+  // murni supaya tidak bergeser zona waktu): 0 Minggu .. 6 Sabtu.
+  const [y, m, d] = date.split('-').map(Number)
+  const day = new Date(Date.UTC(y, m - 1, d))
+  const dow = day.getUTCDay()
+  const isSunday = dow === 0
+  // Offset dari Senin minggu ini: Senin 0 .. Minggu 6.
+  const offsetToday = (dow + 6) % 7
+  // Hari Senin minggu ini (untuk Minggu, 6 hari ke belakang).
+  const monday = new Date(day.getTime() - offsetToday * 86400000)
+  const mondayIso = monday.toISOString().slice(0, 10)
+  // Dua hari Kilat minggu ini: seed dari tanggal Senin, pilih 2
+  // offset berbeda dari 0..5 (Senin-Sabtu). Minggu tidak pernah
+  // jadi hari Kilat karena sudah ada misi Akbar.
+  const weekRand = mulberry32(hashDate(`kilat-${mondayIso}`))
+  const offsets = [0, 1, 2, 3, 4, 5]
+  for (let i = 0; i < 2; i++) {
+    const j = i + Math.floor(weekRand() * (offsets.length - i))
+    const tmp = offsets[i]
+    offsets[i] = offsets[j]
+    offsets[j] = tmp
+  }
+  const kilatOffsets = new Set(offsets.slice(0, 2))
+  const isKilatDay = !isSunday && kilatOffsets.has(offsetToday)
+  // Rotasi pool tanpa tryout-1 (diacak dengan seed tanggal hari ini).
   const rand = mulberry32(hashDate(date))
-  const pool = [...MISSION_POOL]
+  const pool = MISSION_POOL.filter((mission) => mission.id !== 'tryout-1')
   // Fisher-Yates parsial: acak 3 posisi pertama saja.
   for (let i = 0; i < DAILY_MISSION_COUNT; i++) {
     const j = i + Math.floor(rand() * (pool.length - i))
@@ -206,13 +248,12 @@ export function getDailyMissions(date: string): MissionDef[] {
     pool[j] = tmp
   }
   const picked = pool.slice(0, DAILY_MISSION_COUNT)
-  // Minggu (getUTCDay 0 atas tanggal kalender): misi Akbar di slot
-  // pertama. Tanggal diparse sebagai UTC murni supaya hari dalam
-  // minggu tidak bergeser zona waktu.
-  const [y, m, d] = date.split('-').map(Number)
-  const isSunday = new Date(Date.UTC(y, m - 1, d)).getUTCDay() === 0
   if (isSunday) {
     return [MISI_AKBAR_MINGGU, ...picked.slice(0, DAILY_MISSION_COUNT - 1)]
+  }
+  if (isKilatDay) {
+    const tryout = MISSION_POOL.find((mission) => mission.id === 'tryout-1')!
+    return [tryout, ...picked.slice(0, DAILY_MISSION_COUNT - 1)]
   }
   return picked
 }

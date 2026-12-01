@@ -196,7 +196,7 @@ export async function renderPetShareCard(
   // Footer: tautan + ajakan.
   ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'
   ctx.font = font(30, 600)
-  ctx.fillText('lolosin.netlify.app', CARD_W / 2, 1280)
+  ctx.fillText('lolosin.my.id', CARD_W / 2, 1280)
 
   return canvasToBlob(canvas)
 }

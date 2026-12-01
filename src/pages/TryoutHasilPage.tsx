@@ -384,6 +384,11 @@ export function TryoutHasilPage() {
   const questions = result.questions ?? loadedAttempt?.questions ?? null
   const answers = result.answers ?? loadedAttempt?.answers ?? null
   const isFull = score.mode === 'full'
+  // Skala asli (110 soal, maks 550): Tryout Akbar DAN Simulasi CAT
+  // khusus admin (v2.15.13). Yang khusus Akbar (kunci pembahasan
+  // Senin, peringkat event, status leaderboard) tetap memakai isFull;
+  // Simulasi CAT pembahasannya langsung terbuka seperti tryout kilat.
+  const isFullScale = score.mode !== 'mini'
   // Momen pembahasan Akbar kebuka untuk user gratis (v2.12): Senin
   // 00:00 WIB setelah event tempat hasil ini selesai. Bila tanggal
   // hasil tidak ada (state lama), pakai Senin berikutnya supaya
@@ -406,7 +411,7 @@ export function TryoutHasilPage() {
   // disembunyikan dulu (bukan ditampilkan lalu ditarik).
   const showPembahasan =
     !isFull || premium === true || discussionUnlockedForFree
-  const totalSoal = isFull ? SIMULASI_TOTAL_QUESTIONS : TRYOUT_TOTAL_QUESTIONS
+  const totalSoal = isFullScale ? SIMULASI_TOTAL_QUESTIONS : TRYOUT_TOTAL_QUESTIONS
   const totalCorrect = score.correct
     ? score.correct.TWK + score.correct.TIU + score.correct.TKP
     : null
@@ -432,7 +437,7 @@ export function TryoutHasilPage() {
           <span className="mt-1 block text-6xl font-extrabold">
             {score.total}
             <span className="text-2xl font-bold text-ink/50">
-              /{isFull ? 550 : 150}
+              /{isFullScale ? 550 : 150}
             </span>
           </span>
         </p>
@@ -441,10 +446,10 @@ export function TryoutHasilPage() {
             ? 'Selamat, kamu lulus!'
             : 'Belum lulus, terus berlatih ya!'}
         </h1>
-        {(!isFull || totalCorrect !== null) && (
+        {(!isFullScale || totalCorrect !== null) && (
           <p className="mt-1 text-sm font-medium text-ink/60">
-            {!isFull && <>terskala {score.scaledTotal}/550</>}
-            {!isFull && totalCorrect !== null && ' · '}
+            {!isFullScale && <>terskala {score.scaledTotal}/550</>}
+            {!isFullScale && totalCorrect !== null && ' · '}
             {totalCorrect !== null && (
               <>
                 {totalCorrect} jawaban benar dari {totalSoal} soal
@@ -468,7 +473,7 @@ export function TryoutHasilPage() {
             {result.eventRank.total} peserta di Akbar ini
           </p>
         )}
-        {submitStatus && submitStatus !== 'mini' && (
+        {isFull && submitStatus && submitStatus !== 'mini' && (
           <p
             className={cx(
               'mx-auto mt-2 w-fit rounded-full px-3 py-1 text-xs font-extrabold',
@@ -509,7 +514,9 @@ export function TryoutHasilPage() {
           body={
             isFull
               ? `Tryout Akbar pertamamu selesai dengan total ${score.total}/550. Bagikan hasilnya, siapa tahu temanmu ikut semangat latihan.`
-              : `Tryout kilat pertamamu selesai dengan total ${score.total}/150. Bagikan hasilnya, siapa tahu temanmu ikut semangat latihan.`
+              : score.mode === 'simulasi'
+                ? `Simulasi CAT pertamamu selesai dengan total ${score.total}/550. Bagikan hasilnya, siapa tahu temanmu ikut semangat latihan.`
+                : `Tryout kilat pertamamu selesai dengan total ${score.total}/150. Bagikan hasilnya, siapa tahu temanmu ikut semangat latihan.`
           }
           shareText={tryoutShareText(score.mode, score.total)}
         />
@@ -520,10 +527,10 @@ export function TryoutHasilPage() {
           const nilai = score.scores[materi]
           const scaled = score.scaled[materi]
           const passed = score.passed?.[materi] ?? false
-          const maxSeksi = isFull
+          const maxSeksi = isFullScale
             ? ORIGINAL_MAX[materi]
             : TRYOUT_MAX_PER_SECTION
-          const benarMax = isFull
+          const benarMax = isFullScale
             ? SIMULASI_QUESTIONS_PER_SECTION[materi]
             : TRYOUT_QUESTIONS_PER_SECTION
           return (
@@ -546,7 +553,7 @@ export function TryoutHasilPage() {
                 {nilai}
                 <span className="text-sm font-semibold text-ink/60">
                   /{maxSeksi}
-                  {!isFull && (
+                  {!isFullScale && (
                     <>
                       {' '}
                       · terskala {scaled}/{ORIGINAL_MAX[materi]}
@@ -562,7 +569,7 @@ export function TryoutHasilPage() {
                 className="mt-2"
               />
               <p className="mt-1.5 text-xs font-semibold text-ink/60">
-                {isFull ? (
+                {isFullScale ? (
                   <>Passing grade: {ORIGINAL_PASSING[materi]}</>
                 ) : (
                   <>

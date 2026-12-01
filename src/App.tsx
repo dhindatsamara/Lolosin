@@ -46,8 +46,11 @@ import { PremiumPage } from './pages/PremiumPage'
 import ProfilPage from './pages/ProfilPage'
 import { SectionDetailPage } from './pages/SectionDetailPage'
 import { SessionHostPage } from './pages/SessionHostPage'
+import { SkbPage } from './pages/SkbPage'
 import { SessionJoinPage } from './pages/SessionJoinPage'
+import { TipsOsiPage } from './pages/TipsOsiPage'
 import { TipsTrikPage } from './pages/TipsTrikPage'
+import { SimulasiCatPage } from './pages/SimulasiCatPage'
 import { TryoutAkbarPage } from './pages/TryoutAkbarPage'
 import { TryoutHasilPage } from './pages/TryoutHasilPage'
 import { TryoutPage } from './pages/TryoutPage'
@@ -389,7 +392,7 @@ export default function App() {
         </Routes>
       ) : (
         <Routes>
-          {/* v2.14.4: /admin di luar Layout — full admin shell tanpa
+          {/* v2.14.4: /admin di luar Layout, full admin shell tanpa
               header nav dan footer situs. Jalur masuknya tidak
               berubah: tautan "Buka panel admin" di Profil tetap
               mengarah ke sini untuk akun admin. */}
@@ -403,6 +406,7 @@ export default function App() {
               element={<SectionDetailPage />}
             />
             <Route path="tips-trik" element={<TipsTrikPage />} />
+            <Route path="tips" element={<TipsOsiPage />} />
             <Route path="latihan" element={<LatihanPage />} />
             <Route path="latihan/jalan" element={<LatihanJalanPage />} />
             <Route
@@ -413,8 +417,10 @@ export default function App() {
             <Route path="tryout" element={<TryoutPage />} />
             <Route path="tryout/hasil" element={<TryoutHasilPage />} />
             <Route path="tryout-akbar" element={<TryoutAkbarPage />} />
+            <Route path="tryout/simulasi" element={<SimulasiCatPage />} />
             <Route path="leaderboard" element={<LeaderboardPage />} />
             <Route path="formasi" element={<FormasiPage />} />
+            <Route path="skb" element={<SkbPage />} />
             <Route path="auth" element={<AuthPage />} />
             <Route path="profil" element={<ProfilPage />} />
             <Route path="premium" element={<PremiumPage />} />

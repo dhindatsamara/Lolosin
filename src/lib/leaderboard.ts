@@ -173,7 +173,7 @@ function isPendingRecord(value: unknown): value is PendingScoreRecord {
   const r = value as Record<string, unknown>
   return (
     typeof r.date === 'string' &&
-    r.mode === 'full' &&
+    (r.mode === 'full' || r.mode === 'simulasi') &&
     typeof r.twk === 'number' &&
     typeof r.tiu === 'number' &&
     typeof r.tkp === 'number' &&
@@ -250,7 +250,10 @@ async function submitInner(
   record: TryoutRecord,
   knownUser?: User | null,
 ): Promise<SubmitResult> {
-  if ((record.mode ?? 'mini') !== 'full') {
+  if (
+    (record.mode ?? 'mini') !== 'full' &&
+    (record.mode ?? 'mini') !== 'simulasi'
+  ) {
     return {
       ok: false,
       status: 'mini',
@@ -308,7 +311,11 @@ async function submitInner(
     // pada client Supabase yang tidak bertipe.
     const base = {
       user_id: user.id,
-      mode: 'full',
+      // Mode asli record: 'full' (Akbar) atau 'simulasi' (latihan
+      // admin v2.15.13). Semua papan peringkat + pengumuman pemenang
+      // menyaring mode 'full', jadi baris 'simulasi' tersimpan tanpa
+      // ikut teranking dan tanpa mengurangi jatah Akbar.
+      mode: record.mode ?? 'full',
       twk: record.twk,
       tiu: record.tiu,
       tkp: record.tkp,
@@ -342,10 +349,10 @@ async function submitInner(
 }
 
 /**
- * Kirim satu hasil tryout ke leaderboard. Hanya mode 'full' yang
- * dikirim; mode mini langsung dikembalikan sebagai status 'mini'
- * tanpa insert. Tidak pernah melempar error. Promise-nya disimpan
- * sebagai pengiriman terakhir (lihat getLastSubmitPromise).
+ * Kirim satu hasil tryout ke leaderboard. Hanya mode 'full' dan
+ * 'simulasi' yang dikirim; mode mini langsung dikembalikan sebagai
+ * status 'mini' tanpa insert. Tidak pernah melempar error. Promise-nya
+ * disimpan sebagai pengiriman terakhir (lihat getLastSubmitPromise).
  */
 export function submitTryoutResult(
   record: TryoutRecord,

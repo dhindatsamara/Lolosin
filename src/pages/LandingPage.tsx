@@ -171,7 +171,7 @@ function misiById(id: string): MissionDef {
 const DEMO_MISI: { def: MissionDef; progress: number }[] = [
   { def: misiById('drill-1'), progress: 1 },
   { def: misiById('benar-10'), progress: 7 },
-  { def: misiById('kilat-2'), progress: 0 },
+  { def: misiById('drill-tkp'), progress: 0 },
 ]
 
 const DEMO_PODIUM = [
@@ -1093,8 +1093,8 @@ export function LandingPage() {
                   height={18}
                   className="mt-0.5 shrink-0 text-primary-600"
                 />
-                Juara leaderboard mingguan dapat premium (juara 1 tujuh
-                hari, juara 2 lima hari, juara 3 tiga hari), plus lencana
+                Juara leaderboard mingguan dapat premium (juara 1 30
+                hari, juara 2 14 hari, juara 3 7 hari), plus lencana
                 prestise yang bisa dipamerin
               </li>
             </ul>

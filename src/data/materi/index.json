@@ -1,7 +1,7 @@
 {
   "dibuat": "2026-11-15",
   "total_dokumen": 21,
-  "total_kata": 86945,
+  "total_kata": 91417,
   "total_halaman": 591,
   "dokumen": [
     {
@@ -15,7 +15,7 @@
       "subtopik": [
         "Pancasila",
         "Bela Negara",
-        "Pilar Negara",
+        "Empat Konsensus Kebangsaan",
         "Integritas",
         "Nasionalisme dan Bhinneka Tunggal Ika",
         "Bahasa Indonesia"
@@ -32,7 +32,7 @@
       "kata": 1349,
       "subtopik": [
         "Nasionalisme",
-        "Pilar Negara",
+        "Empat Konsensus Kebangsaan",
         "Bela Negara",
         "Integritas",
         "Bahasa Indonesia",
@@ -45,14 +45,14 @@
     {
       "id": "twk-integritas-pilar",
       "file": "twk-integritas-pilar.json",
-      "judul": "Integritas dan Pilar Negara",
+      "judul": "Integritas dan Empat Konsensus Kebangsaan",
       "materi": "TWK",
       "deskripsi": "Pendalaman integritas dan pilar negara: sembilan nilai integritas versi KPK, pembeda gratifikasi, suap, dan pemerasan, LHKPN dan jalur pelaporan, serta Empat Pilar MPR RI sebagai satu kesatuan.",
       "halaman": 0,
       "kata": 2628,
       "subtopik": [
         "Integritas",
-        "Pilar Negara"
+        "Empat Konsensus Kebangsaan"
       ],
       "jumlahSections": 4
     },
@@ -193,16 +193,17 @@
       "materi": "TIU",
       "deskripsi": "Handbook kemampuan figural: analogi gambar, ketidaksamaan, serial gambar, dan strategi mengerjakan soal gambar.",
       "halaman": 57,
-      "kata": 3207,
+      "kata": 4991,
       "subtopik": [
         "Analogi gambar",
         "Ketidaksamaan",
         "Serial gambar",
         "Strategi mengerjakan figural",
         "Jebakan figural",
-        "Formula pemeriksaan cepat"
+        "Formula pemeriksaan cepat",
+        "Penalaran Matriks"
       ],
-      "jumlahSections": 13
+      "jumlahSections": 14
     },
     {
       "id": "tiu-handbook-numerik",
@@ -211,7 +212,7 @@
       "materi": "TIU",
       "deskripsi": "Handbook kemampuan numerik: berhitung, deret angka, perbandingan kuantitatif, soal cerita, dan hitung cepat.",
       "halaman": 44,
-      "kata": 3483,
+      "kata": 4625,
       "subtopik": [
         "Berhitung",
         "Deret angka",
@@ -220,7 +221,7 @@
         "Hitung cepat",
         "Jebakan TIU numerik"
       ],
-      "jumlahSections": 11
+      "jumlahSections": 12
     },
     {
       "id": "tiu-handbook-verbal",
@@ -229,16 +230,17 @@
       "materi": "TIU",
       "deskripsi": "Handbook kemampuan verbal: analogi, silogisme, penalaran analitis, teknik eliminasi, dan error pattern.",
       "halaman": 46,
-      "kata": 4030,
+      "kata": 5576,
       "subtopik": [
         "Analogi",
         "Silogisme",
         "Penalaran analitis",
         "Teknik eliminasi",
         "Error pattern",
-        "Sistem cepat verbal"
+        "Sistem cepat verbal",
+        "Penalaran Induktif"
       ],
-      "jumlahSections": 11
+      "jumlahSections": 12
     },
     {
       "id": "tiu-hitung-cepat",
@@ -304,7 +306,7 @@
         "Pelayanan publik",
         "Jejaring kerja",
         "Sosial budaya",
-        "Teknologi informasi dan komunikasi",
+        "Adaptasi terhadap Perkembangan Teknologi Informasi dan Komunikasi",
         "Anti radikalisme"
       ],
       "jumlahSections": 6
@@ -346,7 +348,7 @@
         "Jejaring kerja",
         "Pelayanan publik",
         "Sosial budaya",
-        "Teknologi Informasi dan Komunikasi",
+        "Adaptasi terhadap Perkembangan Teknologi Informasi dan Komunikasi",
         "Integritas",
         "Adaptasi",
         "Pengendalian diri",
@@ -391,7 +393,7 @@
         "Jejaring kerja",
         "Pelayanan publik dan etiket pelayanan",
         "Profesionalisme",
-        "Teknologi informasi dan komunikasi (TIK)",
+        "Adaptasi terhadap Perkembangan Teknologi Informasi dan Komunikasi",
         "Sosial budaya"
       ],
       "jumlahSections": 11

@@ -102,7 +102,7 @@ export function bandFromDiff(diff: number): PredictionBand {
 function scaledScore(record: TryoutRecord, materi: Materi): number {
   const raw =
     materi === 'TWK' ? record.twk : materi === 'TIU' ? record.tiu : record.tkp
-  if (record.mode === 'full') return raw
+  if (record.mode === 'full' || record.mode === 'simulasi') return raw
   return raw * TRYOUT_SCALE_TO_ORIGINAL[materi]
 }
 
@@ -144,7 +144,7 @@ export function predictFromHistory(
     sections,
     tryoutCount: history.length,
     lastDate: last.date,
-    source: last.mode === 'full' ? 'simulasi' : 'mini',
-    simulasiCount: sorted.filter((r) => r.mode === 'full').length,
+    source: last.mode === 'full' || last.mode === 'simulasi' ? 'simulasi' : 'mini',
+    simulasiCount: sorted.filter((r) => r.mode === 'full' || r.mode === 'simulasi').length,
   }
 }

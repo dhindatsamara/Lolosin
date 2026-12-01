@@ -27,9 +27,7 @@ import {
 import { useStore } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import {
-  createRedeemCode,
   formatTanggalIndonesia,
-  isDevRedeemUser,
   normalizeRedeemCode,
   REDEEM_ERROR_MESSAGES,
   redeemCode,
@@ -54,7 +52,7 @@ import { StickyBackButton } from '../components/belajar/StickyBackButton'
 import { XIcon } from '../components/icons'
 
 const INPUT_CLASS =
-  'w-full rounded-xl border border-line bg-white px-3.5 py-1.5 text-sm font-medium outline-none placeholder:text-ink/60 focus:border-primary-600 focus:ring-2 focus:ring-primary-100'
+  'w-full rounded-xl border border-line bg-white px-3.5 py-1 text-sm font-medium outline-none placeholder:text-ink/60 focus:border-primary-600 focus:ring-2 focus:ring-primary-100'
 
 /** Label indikator status sinkronisasi di header. */
 const SYNC_LABELS: Record<SyncStatus, string> = {
@@ -229,21 +227,15 @@ export default function ProfilPage() {
     null,
   )
 
-  // Redeem code (semua user) + generator kode (hanya akun Dhinda).
+  // Redeem code (semua user). Buat kode hanya dari panel admin
+  // (v2.15.3: generator di Profil dihapus, supaya kolom kanan
+  // tidak memanjang dan kartu foto/Osi tidak ikut membesar).
   const [redeemInput, setRedeemInput] = useState('')
   const [redeemLoading, setRedeemLoading] = useState(false)
   const [redeemMessage, setRedeemMessage] = useState('')
   const [redeemError, setRedeemError] = useState('')
-  const [devDays, setDevDays] = useState('7')
-  const [devMaxUses, setDevMaxUses] = useState('10')
-  const [devExpires, setDevExpires] = useState('')
-  const [devCreating, setDevCreating] = useState(false)
-  const [devCreatedCode, setDevCreatedCode] = useState('')
-  const [devCreateError, setDevCreateError] = useState('')
-  const [devCopied, setDevCopied] = useState(false)
 
   const syncStatus = useSyncStatus()
-  const isDev = isDevRedeemUser(profile?.username, user?.email)
 
   // Status admin (v2.14): tampilkan tautan panel admin hanya untuk
   // akun admin. Pengecekan ini hanya untuk tampilan; halaman /admin
@@ -524,40 +516,6 @@ export default function ProfilPage() {
     }
   }
 
-  /** Buat satu kode redeem baru (hanya akun Dhinda). */
-  async function handleCreateCode() {
-    if (devCreating) return
-    setDevCreateError('')
-    setDevCreatedCode('')
-    setDevCopied(false)
-    setDevCreating(true)
-    try {
-      const result = await createRedeemCode({
-        days: Number(devDays),
-        maxUses: Number(devMaxUses),
-        expiresAt: devExpires || null,
-      })
-      if (result.ok && result.code) {
-        setDevCreatedCode(result.code)
-      } else {
-        setDevCreateError(result.error ?? 'Kode gagal dibuat, coba lagi ya.')
-      }
-    } finally {
-      setDevCreating(false)
-    }
-  }
-
-  /** Salin kode yang baru dibuat ke clipboard. */
-  async function handleCopyCode() {
-    if (!devCreatedCode) return
-    try {
-      await navigator.clipboard.writeText(devCreatedCode)
-      setDevCopied(true)
-    } catch {
-      setDevCreateError('Gagal menyalin, salin manual aja ya.')
-    }
-  }
-
   async function handleSignOut() {
     if (signingOut) return
     setSigningOut(true)
@@ -645,10 +603,10 @@ export default function ProfilPage() {
           tetap setinggi kolom tertinggi. */}
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Kolom 1: identitas + foto */}
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2">
           {/* Identitas horizontal (v2.6): avatar 56px di kiri, teks
               di kanan, bukan lagi tumpukan vertikal. */}
-          <Card padding="md" className="flex items-center gap-3.5 p-2.5 lg:p-2.5">
+          <Card padding="md" className="flex items-center gap-3.5 p-2 lg:p-2">
             <PratinjauAvatar
               photo={draftPhoto}
               variantId={draftVariantId}
@@ -673,7 +631,7 @@ export default function ProfilPage() {
               flex-1 + justify-between (v2.8.3): kartu ini menyerap
               sisa tinggi kolom, tombol Unggah menempel di bawah
               supaya tidak ada ruang kosong besar di dalam kartu. */}
-          <Card padding="md" className="flex flex-1 flex-col justify-between gap-2.5 p-3 lg:p-3">
+          <Card padding="md" className="flex flex-1 flex-col justify-between gap-2.5 p-2.5 lg:p-2.5">
             <div>
               <h2 className="font-display text-sm font-extrabold">
                 Foto profil
@@ -772,14 +730,14 @@ export default function ProfilPage() {
         <div className="flex flex-col gap-4">
           {/* flex-1 (v2.8.3): simetri dengan kolom lain; tidak
               mengubah apa pun saat kolom ini yang tertinggi. */}
-          <Card padding="md" className="flex flex-1 flex-col gap-3 p-3 lg:p-3">
+          <Card padding="md" className="flex flex-1 flex-col gap-3 p-2.5 lg:p-2.5">
             <form
               onSubmit={(event) => {
                 event.preventDefault()
                 void handleSave()
               }}
               noValidate
-              className="flex flex-col gap-2.5"
+              className="flex flex-col gap-2"
             >
               <div>
                 <label
@@ -836,7 +794,7 @@ export default function ProfilPage() {
                 bukan bagian draft. Baris redeem (v2.7) menempel di
                 bawah toggle tanpa judul bagian sendiri supaya
                 halaman tetap muat satu layar. */}
-            <div className="border-t border-line pt-3">
+            <div className="border-t border-line pt-2">
               {/* Toggle Premium Beta hanya selama beta (v2.15.2):
                   sesudah 13 Desember 2026 toggle diganti catatan
                   dan is_premium tidak lagi memberi premium. */}
@@ -887,7 +845,7 @@ export default function ProfilPage() {
                 </p>
               )}
               {/* Tautan ke halaman paket Premium (v2.15). */}
-              <div className="mt-2">
+              <div className="mt-1.5">
                 <Link to="/premium">
                   <Button size="sm" variant="outline">
                     Lihat paket Premium
@@ -904,7 +862,7 @@ export default function ProfilPage() {
               )}
               {/* Redeem code (v2.7, semua user): kode dari giveaway
                   atau hadiah juara mingguan ditukar jadi premium. */}
-              <div className="mt-2 flex gap-2">
+              <div className="mt-1.5 flex gap-2">
                 <input
                   id="profil-redeem"
                   name="redeem-code"
@@ -976,92 +934,6 @@ export default function ProfilPage() {
               </div>
             )}
 
-            {/* Generator kode redeem (v2.7, HANYA akun Dhinda):
-                tidak ada sama sekali di DOM untuk user lain. */}
-            {isDev && (
-              <div className="border-t border-line pt-3">
-                <h2 className="font-display text-sm font-extrabold">
-                  Buat kode redeem
-                </h2>
-                <p className="mt-0.5 text-sm leading-relaxed text-ink/60">
-                  Buat kode untuk giveaway atau hadiah.
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <input
-                    id="profil-dev-days"
-                    name="dev-days"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    value={devDays}
-                    onChange={(e) => setDevDays(e.target.value)}
-                    placeholder="Hari"
-                    aria-label="Durasi premium dalam hari"
-                    className="w-24 rounded-xl border border-line bg-white px-3.5 py-1.5 text-sm font-medium outline-none placeholder:text-ink/60 focus:border-primary-600 focus:ring-2 focus:ring-primary-100"
-                  />
-                  <input
-                    id="profil-dev-max-uses"
-                    name="dev-max-uses"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    value={devMaxUses}
-                    onChange={(e) => setDevMaxUses(e.target.value)}
-                    placeholder="Maks pakai"
-                    aria-label="Maksimal jumlah pemakaian kode"
-                    className="w-28 rounded-xl border border-line bg-white px-3.5 py-1.5 text-sm font-medium outline-none placeholder:text-ink/60 focus:border-primary-600 focus:ring-2 focus:ring-primary-100"
-                  />
-                  <Button
-                    size="sm"
-                    onClick={() => void handleCreateCode()}
-                    disabled={devCreating}
-                    className="shrink-0"
-                  >
-                    {devCreating ? 'Membuat...' : 'Buat kode'}
-                  </Button>
-                </div>
-                <div className="mt-2 flex items-center gap-2">
-                  <label
-                    htmlFor="profil-dev-expires"
-                    className="shrink-0 text-xs font-bold text-ink/60"
-                  >
-                    Kedaluwarsa
-                  </label>
-                  <input
-                    id="profil-dev-expires"
-                    name="dev-expires"
-                    type="date"
-                    value={devExpires}
-                    onChange={(e) => setDevExpires(e.target.value)}
-                    aria-label="Tanggal kedaluwarsa kode, boleh dikosongkan"
-                    className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3.5 py-1.5 text-sm font-medium outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100"
-                  />
-                </div>
-                {devCreatedCode && (
-                  <div className="mt-2 flex items-center gap-2 rounded-xl bg-primary-50 px-3.5 py-2.5">
-                    <code className="min-w-0 flex-1 text-sm font-extrabold break-all text-primary-800">
-                      {devCreatedCode}
-                    </code>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void handleCopyCode()}
-                      className="shrink-0"
-                    >
-                      {devCopied ? 'Tersalin' : 'Salin'}
-                    </Button>
-                  </div>
-                )}
-                {devCreateError && (
-                  <p
-                    role="alert"
-                    className="mt-2 rounded-xl bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-800"
-                  >
-                    {devCreateError}
-                  </p>
-                )}
-              </div>
-            )}
           </Card>
         </div>
       </div>

@@ -175,64 +175,6 @@ export async function redeemCode(rawCode: string): Promise<RedeemResult> {
   }
 }
 
-/** Masukan pembuatan kode baru (generator dev). */
-export interface CreateRedeemCodeInput {
-  /** Durasi premium dalam hari (minimal 1). */
-  days: number
-  /** Maksimal jumlah pemakaian kode (minimal 1). */
-  maxUses: number
-  /** Tanggal kedaluwarsa (YYYY-MM-DD) atau null bila tanpa batas waktu. */
-  expiresAt: string | null
-}
-
-/** Hasil pembuatan kode baru. */
-export interface CreateRedeemCodeResult {
-  ok: boolean
-  /** Kode yang dibuat (bila sukses). */
-  code?: string
-  /** Pesan ramah untuk user (bila gagal). */
-  error?: string
-}
-
-/**
- * Buat satu kode redeem baru (hanya Dhinda; server memverifikasi
- * dari username). Tidak pernah melempar error.
- */
-export async function createRedeemCode(
-  input: CreateRedeemCodeInput,
-): Promise<CreateRedeemCodeResult> {
-  if (!isSupabaseConfigured() || !supabase) {
-    return { ok: false, error: 'Fitur akun belum aktif.' }
-  }
-  const days = Math.floor(input.days)
-  const maxUses = Math.floor(input.maxUses)
-  if (!(days >= 1)) {
-    return { ok: false, error: 'Durasi premium minimal 1 hari ya.' }
-  }
-  if (!(maxUses >= 1)) {
-    return { ok: false, error: 'Maksimal pemakaian minimal 1 ya.' }
-  }
-  try {
-    const { data, error } = await supabase.rpc('create_redeem_code', {
-      p_premium_days: days,
-      p_max_uses: maxUses,
-      p_expires_at: input.expiresAt,
-    })
-    if (error) {
-      if (isFunctionMissingError('create_redeem_code', error)) {
-        return { ok: false, error: 'Fitur redeem belum aktif.' }
-      }
-      return { ok: false, error: 'Kode gagal dibuat, coba lagi ya.' }
-    }
-    if (typeof data !== 'string' || data === '') {
-      return { ok: false, error: 'Kode gagal dibuat, coba lagi ya.' }
-    }
-    return { ok: true, code: data }
-  } catch {
-    return { ok: false, error: 'Kode gagal dibuat, coba lagi ya.' }
-  }
-}
-
 /** Format tanggal ISO menjadi "12 Des 2026" (WITA). */
 export function formatTanggalIndonesia(iso: string): string {
   const date = new Date(iso)

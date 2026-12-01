@@ -273,7 +273,7 @@ export function completeTryout(
 ): void {
   const xpBefore = getStore().xp
   const { stats } = getStore()
-  const full = score.mode === 'full'
+  const full = score.mode !== 'mini'
   recordTryout({
     date: extra?.date,
     mode: score.mode,

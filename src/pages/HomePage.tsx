@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
@@ -17,9 +17,11 @@ import {
   BriefcaseIcon,
   CheckIcon,
   ChevronRightIcon,
+  CrownIcon,
   ClockIcon,
   FlameIcon,
   GamepadIcon,
+  SparklesIcon,
   TargetIcon,
   TrophyIcon,
   ZapIcon,
@@ -43,6 +45,8 @@ import {
   TRYOUT_TOTAL_QUESTIONS,
 } from '../lib/quiz'
 import { todayFocus } from '../lib/plan'
+import { getPremiumStatus } from '../lib/premium'
+import { formatRupiah, PACKAGES } from '../lib/pricing'
 import { REVIEW_SESSION_MAX, reviewCountDue } from '../lib/review'
 import {
   armRevive,
@@ -102,8 +106,9 @@ function formatTanggalTryout(iso: string): string {
 }
 
 /**
- * Pintasan beranda (v2.4): 4 tile navigasi ringkas ke menu yang sudah
- * ada. Tiap tile hanya ikon + judul + satu baris pendek + panah, tanpa
+ * Pintasan beranda (v2.4): tile navigasi ringkas ke menu yang sudah
+ * ada (6 tile: Kisi-kisi SKB sejak v2.17, Tips Osi sejak v2.20).
+ * Tiap tile hanya ikon + judul + satu baris pendek + panah, tanpa
  * konten di dalamnya. Menggantikan kartu teaser besar (game, formasi,
  * peringkat) dan bagian "Mau ngapain hari ini?" supaya beranda tidak
  * lagi terasa penuh. Tile Formasi tetap membawa label BETA karena
@@ -141,11 +146,31 @@ const NAV_TILES = [
     sorot: false,
   },
   {
+    // v2.17: pintasan ke Kisi-kisi SKB, halaman yang sama dengan
+    // entry point utama di halaman Belajar.
+    to: '/skb',
+    label: 'Kisi-kisi SKB',
+    deskripsi: 'Materi pokok SKB 460 jabatan',
+    icon: BookIcon,
+    tone: 'bg-twk-soft text-twk',
+    beta: false,
+    sorot: false,
+  },
+  {
     to: '/tryout',
     label: 'Tryout',
     deskripsi: 'Kilat dan Tryout Akbar',
     icon: TrophyIcon,
     tone: 'bg-tkp-soft text-tkp',
+    beta: false,
+    sorot: false,
+  },
+  {
+    to: '/tips',
+    label: 'Tips Osi',
+    deskripsi: 'Trik jawab per subtes',
+    icon: SparklesIcon,
+    tone: 'bg-accent-100 text-accent-700',
     beta: false,
     sorot: false,
   },
@@ -158,7 +183,7 @@ const NAV_TILES = [
  * sebelumnya (total /150, passing grade mini, penyebut 10, maks 50).
  */
 function TryoutTerakhirCard({ record }: { record: TryoutRecord }) {
-  const isFull = record.mode === 'full'
+  const isFull = record.mode !== 'mini'
   const total = record.twk + record.tiu + record.tkp
   const maxTotal = isFull
     ? ORIGINAL_MAX.TWK + ORIGINAL_MAX.TIU + ORIGINAL_MAX.TKP
@@ -180,7 +205,9 @@ function TryoutTerakhirCard({ record }: { record: TryoutRecord }) {
           <p className="text-xs font-medium text-ink/60">
             {formatTanggalTryout(record.date)} ·{' '}
             {isFull
-              ? `Tryout Akbar ${SIMULASI_TOTAL_QUESTIONS} soal`
+              ? record.mode === 'simulasi'
+                ? `Simulasi CAT ${SIMULASI_TOTAL_QUESTIONS} soal`
+                : `Tryout Akbar ${SIMULASI_TOTAL_QUESTIONS} soal`
               : `Tryout kilat ${TRYOUT_TOTAL_QUESTIONS} soal`}
           </p>
         </div>
@@ -305,6 +332,238 @@ function BujukOsiCard() {
         </div>
       </div>
     </Card>
+  )
+}
+
+/**
+ * Benefit akun Gratis (v2.23): inti belajar gratis selamanya,
+ * mengikuti DRAF-BATASAN-FREE-PREMIUM.md. Batasan kuota di sini
+ * berlaku setelah beta selesai; selama beta semua fitur terbuka.
+ */
+const FREE_BENEFITS = [
+  'Semua materi belajar TWK, TIU, dan TKP',
+  'Latihan per topik tanpa batas',
+  'Tryout Kilat 10x per bulan, pembahasan per soal gratis',
+  'Tryout Akbar 2x seumur akun, skor pribadi langsung terlihat',
+  'Pembahasan Akbar kebuka Senin jam 00:00 WIB setelah acara',
+  'Rencana belajar dasar dan prediksi kelulusan',
+  'Battle 1v1, game solo, dan ikut sesi orang lain',
+  'Baca diskusi per soal dan cari formasi',
+] as const
+
+/**
+ * Ekstra akun Premium (v2.23): semua benefit Gratis plus daftar ini.
+ * Mengikuti DRAF-BATASAN-FREE-PREMIUM.md dan PREMIUM_BENEFITS di
+ * lib/pricing.ts, ditambah keputusan setelah dokumen itu ditulis:
+ * menulis di diskusi khusus Premium dan Simulasi CAT jadi fitur
+ * Premium setelah beta (selama beta khusus admin).
+ */
+const PREMIUM_EXTRAS = [
+  'Tryout Kilat tanpa batas',
+  'Ikut Tryout Akbar tiap Minggu',
+  'Pembahasan Akbar langsung kebuka, nggak usah nunggu Senin',
+  'Skor realtime Akbar selama acara berlangsung',
+  'Jadi host semua sesi: Quizizz, turnamen, dan room khusus',
+  'Rencana belajar adaptif dan peta kelemahan',
+  'Riwayat tryout lengkap plus tren skor',
+  'Tulis komentar dan balasan di diskusi',
+  'Simulasi CAT, hadir setelah beta',
+] as const
+
+/**
+ * Daftar benefit dengan ikon centang SVG kecil sewarna aksen kartu
+ * (revisi visual v2.23): nada 'green' untuk kartu terang (centang
+ * hijau, teks ink), nada 'amber' untuk kartu Premium hijau penuh
+ * (centang amber, teks krem) supaya tetap gampang dipindai.
+ */
+function BenefitList({
+  items,
+  tone = 'green',
+}: {
+  items: readonly string[]
+  tone?: 'green' | 'amber'
+}) {
+  return (
+    <ul className="flex flex-col gap-2">
+      {items.map((item) => (
+        <li
+          key={item}
+          className={cx(
+            'flex items-start gap-2.5 text-base leading-relaxed font-medium',
+            tone === 'amber' ? 'text-primary-50' : 'text-ink/80',
+          )}
+        >
+          <CheckIcon
+            width={20}
+            height={20}
+            className={cx(
+              'mt-0.5 shrink-0',
+              tone === 'amber' ? 'text-accent-400' : 'text-primary-600',
+            )}
+          />
+          <span>{item}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * Bagian "Gratis vs Premium" di beranda (v2.23): perbandingan dua
+ * kartu yang mudah dipindai, ditaruh di bawah pintasan supaya batas
+ * free dan premium jelas sejak awal, sesuai prinsip dokumen acuan
+ * (tidak ada paywall tersembunyi). Harga dibaca dari PACKAGES di
+ * lib/pricing.ts supaya tidak pernah basi. Selama beta, catatan
+ * jujur di atas kartu menjelaskan semua fitur Premium masih terbuka
+ * untuk semua pengguna. User yang status premiumnya aktif (dari
+ * profil) melihat penanda "Kamu Premium" di kartu Premium.
+ *
+ * Revisi visual (1 Des 2026, kritik Dhinda atas versi pertama):
+ * kartu Premium jadi pusat perhatian dengan latar hijau penuh
+ * #0E5C43, lencana "Paling lengkap", dan DUA pilihan harga yang
+ * sama-sama besar (SKD sekali bayar dan Rp20.000/bulan; di versi
+ * pertama harga bulanan tenggelam jadi satu baris kecil). Isi
+ * benefit kedua kartu tidak berubah sama sekali.
+ */
+function FreePremiumSection() {
+  const { user } = useAuthUser()
+  const [premiumAktif, setPremiumAktif] = useState(false)
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    getPremiumStatus(user.id).then((status) => {
+      if (!cancelled) setPremiumAktif(status.premium)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const paketSkd = PACKAGES.find((p) => p.id === 'skd')
+  const paketBulanan = PACKAGES.find((p) => p.id === 'monthly')
+
+  return (
+    <section aria-label="Gratis vs Premium">
+      <p className="kicker">Batasan akun</p>
+      <h2 className="mt-1 font-display text-2xl font-extrabold">
+        Gratis atau Premium?
+      </h2>
+      <p className="mt-1.5 max-w-2xl text-base leading-relaxed font-medium text-ink/70">
+        Bedanya jelas: Gratis cukup buat belajar sampai tuntas.
+        Premium bikin latihan tanpa batas, plus fitur pendalaman
+        buat yang mau gas lebih jauh.
+      </p>
+
+      <p className="mt-4 rounded-xl border border-accent-200 bg-accent-50 px-4 py-3 text-base leading-relaxed font-semibold text-ink/80">
+        Kabar baik: selama beta sampai 13 Desember 2026, semua fitur
+        Premium terbuka untuk semua pengguna. Perbandingan di bawah
+        ini berlaku setelah beta selesai.
+      </p>
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+        <Card data-testid="kartu-gratis" className="flex flex-col p-5 lg:p-6">
+          <h3 className="font-display text-lg font-extrabold">Gratis</h3>
+          <p className="mt-2">
+            <span className="font-display text-3xl font-extrabold">
+              Rp0
+            </span>{' '}
+            <span className="text-base font-medium text-ink/60">
+              selamanya, tanpa kartu
+            </span>
+          </p>
+          <div className="mt-4">
+            <BenefitList items={FREE_BENEFITS} />
+          </div>
+        </Card>
+
+        <Card
+          data-testid="kartu-premium"
+          className="relative flex flex-col border-2 border-primary-700 bg-primary-600 p-5 pt-6 text-white shadow-soft-lg lg:p-7 lg:pt-7"
+        >
+          <span className="absolute -top-3.5 left-5 inline-flex items-center gap-1.5 rounded-full bg-accent-400 px-3.5 py-1.5 text-xs font-extrabold tracking-[0.08em] text-accent-900 uppercase shadow-soft lg:left-6">
+            <SparklesIcon width={14} height={14} />
+            Paling lengkap
+          </span>
+          {/* Arahan Dhinda 1 Des 2026: Osi menempel absolut di pojok
+              kanan atas kartu (sedikit tumpang tindih tepi, seperti
+              lencana) supaya tidak memakan ruang vertikal alur konten;
+              judul + blok harga jadi naik dan kartu terasa padat. */}
+          <span className="absolute -top-6 right-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#FAF7F2] shadow-soft sm:h-[72px] sm:w-[72px]">
+            <Mascot
+              mood="senang"
+              size={44}
+              className="h-auto w-10 shrink-0 sm:w-12"
+            />
+          </span>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 pr-16 sm:pr-20">
+            <CrownIcon
+              width={22}
+              height={22}
+              className="shrink-0 text-accent-400"
+            />
+            <h3 className="font-display text-lg font-extrabold">
+              Premium
+            </h3>
+            {premiumAktif && <Badge tone="green">Kamu Premium</Badge>}
+          </div>
+          {paketSkd && (
+            <div className="mt-4">
+              <p className="text-base font-semibold text-primary-200 line-through">
+                {formatRupiah(paketSkd.anchorPrice)}
+              </p>
+              <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                <span className="font-display text-4xl font-extrabold">
+                  {formatRupiah(paketSkd.price)}
+                </span>
+                <span className="text-base font-semibold text-primary-100">
+                  sekali bayar, premium selamanya
+                </span>
+              </p>
+            </div>
+          )}
+          {paketSkd && paketBulanan && (
+            <div className="mt-5 flex items-center gap-3" aria-hidden="true">
+              <span className="h-px flex-1 bg-white/25" />
+              <span className="text-sm font-extrabold tracking-[0.14em] text-primary-100 uppercase">
+                atau
+              </span>
+              <span className="h-px flex-1 bg-white/25" />
+            </div>
+          )}
+          {paketBulanan && (
+            <div className="mt-4">
+              <p className="text-base font-semibold text-primary-200 line-through">
+                {formatRupiah(paketBulanan.anchorPrice)}
+              </p>
+              <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span className="font-display text-3xl font-extrabold">
+                  {formatRupiah(paketBulanan.price)}
+                </span>
+                <span className="text-base font-semibold text-primary-100">
+                  /bulan, berhenti kapan saja
+                </span>
+              </p>
+            </div>
+          )}
+          <p className="mt-5 text-base leading-relaxed font-medium text-primary-100">
+            Semua benefit Gratis, plus:
+          </p>
+          <div className="mt-2">
+            <BenefitList items={PREMIUM_EXTRAS} tone="amber" />
+          </div>
+        </Card>
+      </div>
+
+      <div className="mt-4 flex justify-center sm:justify-start">
+        <Link to="/premium">
+          <Button size="lg" className="min-h-12">
+            Lihat paket Premium
+            <ChevronRightIcon width={18} height={18} />
+          </Button>
+        </Link>
+      </div>
+    </section>
   )
 }
 
@@ -488,12 +747,14 @@ function DashboardPage() {
         <DailyMissions />
       </div>
 
-      {/* Pintasan: 4 tile navigasi ringkas ke menu yang sudah ada.
+      {/* Pintasan: tile navigasi ringkas ke menu yang sudah ada.
           Menggantikan kartu teaser besar dan bagian "Mau ngapain hari
-          ini?" (v2.4). */}
+          ini?" (v2.4). Sejak v2.20 ada 6 tile (Kisi-kisi SKB dari
+          v2.17, Tips Osi dari v2.20): di HP 2 kolom tiga baris, dari
+          sm ke atas 3 kolom dua baris, semua tile utuh seukuran. */}
       <nav
         aria-label="Pintasan"
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4"
       >
         {NAV_TILES.map(
           ({ to, label, deskripsi, icon: Icon, tone, beta, sorot }) => (
@@ -551,6 +812,10 @@ function DashboardPage() {
         </Link>
         , XP-nya tetap jalan.
       </p>
+
+      {/* Gratis vs Premium (v2.23): batas free dan premium jelas
+          sejak beranda, dua kartu berdampingan di bawah pintasan. */}
+      <FreePremiumSection />
 
       {/* Fokus hari ini: subtopik terlemah + aksi drill dan saran baca */}
       <section aria-label="Fokus hari ini">

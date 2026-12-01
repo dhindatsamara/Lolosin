@@ -497,6 +497,70 @@ export function BelajarPage() {
             </article>
           </Link>
 
+          {/* Banner Kisi-kisi SKB (v2.17): entry point halaman /skb,
+              gaya sama dengan banner Tips & Trik di atasnya. SKB
+              adalah tahap setelah SKD, jadi kartunya ditaruh di
+              halaman Belajar walau isinya bukan materi SKD. */}
+          <Link
+            to="/skb"
+            className="block"
+            aria-label="Kisi-kisi SKB: materi pokok SKB dengan CAT untuk 460 jabatan"
+          >
+            <article className="card-lift reveal relative overflow-hidden rounded-2xl border border-primary-200 bg-primary-50/60 shadow-soft">
+              <div className="flex items-center gap-4 p-4 lg:p-5">
+                <Mascot mood="semangat" size={56} className="shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-display text-lg font-extrabold leading-snug">
+                    Kisi-kisi SKB
+                  </h2>
+                  <p className="mt-0.5 text-sm leading-relaxed text-ink/60">
+                    Materi pokok SKB dengan CAT untuk 460 jabatan dari
+                    surat resmi Kementerian PANRB, buat gambaran
+                    persiapan setelah SKD.
+                  </p>
+                </div>
+                <ChevronRightIcon
+                  width={20}
+                  height={20}
+                  className="shrink-0 text-primary-600"
+                  aria-hidden="true"
+                />
+              </div>
+            </article>
+          </Link>
+
+          {/* Banner Tips & Trik Osi (v2.20): cara mengerjakan soal
+              per subtes, dipisah TWK, TIU, dan TKP. Gaya kartu sama
+              dengan banner Tips & Trik Jawab di atasnya; bedanya
+              halaman ini murni per subtes tanpa daftar campuran.
+              aria-label eksplisit karena link membungkus article. */}
+          <Link
+            to="/tips"
+            className="block"
+            aria-label="Tips & Trik Osi: cara mengerjakan soal TWK, TIU, dan TKP per subtes"
+          >
+            <article className="card-lift reveal relative overflow-hidden rounded-2xl border border-primary-200 bg-primary-50/60 shadow-soft">
+              <div className="flex items-center gap-4 p-4 lg:p-5">
+                <Mascot mood="semangat" size={56} className="shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-display text-lg font-extrabold leading-snug">
+                    Tips &amp; Trik {MASCOT_NAME}
+                  </h2>
+                  <p className="mt-0.5 text-sm leading-relaxed text-ink/60">
+                    Cara mengerjakan soal per subtes, dipisah TWK, TIU,
+                    dan TKP, langsung dari {MASCOT_NAME}.
+                  </p>
+                </div>
+                <ChevronRightIcon
+                  width={20}
+                  height={20}
+                  className="shrink-0 text-primary-600"
+                  aria-hidden="true"
+                />
+              </div>
+            </article>
+          </Link>
+
           <div className="grid gap-4 lg:grid-cols-3">
             {MATERI_LIST.map((materi) => (
               <SubtesCard

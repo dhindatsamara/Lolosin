@@ -14,10 +14,10 @@
  * lulusnya dinilai langsung dengan passing grade asli, tanpa penskalaan.
  *
  * Passing grade mini diturunkan proporsional dari passing grade asli
- * (KepmenPANRB 406/2026: TWK 65/150, TIU 80/175, TKP 156/225):
+ * (KepmenPANRB 674/2026: TWK 65/150, TIU 80/175, TKP 166/225):
  * - TWK: 65/150 × 50 ≈ 21,7 → 22
  * - TIU: 80/175 × 50 ≈ 22,9 → 23
- * - TKP: 156/225 × 50 ≈ 34,7 → 35
+ * - TKP: 166/225 × 50 ≈ 36,9 → 37
  * Lulus keseluruhan = ketiga bagian lulus.
  */
 import {
@@ -59,7 +59,7 @@ export const TRYOUT_MAX_PER_SECTION = 50
 export const TRYOUT_PASSING_MINI: Record<Materi, number> = {
   TWK: 22,
   TIU: 23,
-  TKP: 35,
+  TKP: 37,
 }
 /** Faktor penskalaan skor mini → skor skala asli CAT. */
 export const TRYOUT_SCALE_TO_ORIGINAL: Record<Materi, number> = {
@@ -67,11 +67,11 @@ export const TRYOUT_SCALE_TO_ORIGINAL: Record<Materi, number> = {
   TIU: 3.5,
   TKP: 4.5,
 }
-/** Passing grade asli CAT (KepmenPANRB 406/2026). */
+/** Passing grade asli CAT (KepmenPANRB 674/2026). */
 export const ORIGINAL_PASSING: Record<Materi, number> = {
   TWK: 65,
   TIU: 80,
-  TKP: 156,
+  TKP: 166,
 }
 /** Skor maksimum asli CAT per bagian. */
 export const ORIGINAL_MAX: Record<Materi, number> = {
@@ -90,8 +90,20 @@ export const TKP_FALLBACK_WRONG = 1
 /* Tipe                                                                */
 /* ------------------------------------------------------------------ */
 
-/** Mode tryout: mini (30 soal) atau simulasi CAT lengkap (110 soal). */
-export type TryoutMode = 'mini' | 'full'
+/**
+ * Mode tryout: mini (30 soal), simulasi CAT lengkap event mingguan
+ * (110 soal, 'full' = Tryout Akbar), atau simulasi CAT lengkap
+ * latihan khusus admin (110 soal, 'simulasi', v2.15.13). 'full' dan
+ * 'simulasi' sama-sama skala asli; bedanya hanya jalur masuk dan
+ * pencatatan: 'full' masuk leaderboard + pengumuman pemenang,
+ * 'simulasi' tidak.
+ */
+export type TryoutMode = 'mini' | 'full' | 'simulasi'
+
+/** True untuk mode berskala asli CAT (110 soal): 'full' dan 'simulasi'. */
+export function isFullScaleMode(mode: TryoutMode): boolean {
+  return mode !== 'mini'
+}
 
 /** Jawaban pengguna: id soal → opsi yang dipilih. */
 export type TryoutAnswers = Record<string, Opsi>
@@ -245,10 +257,102 @@ export function pickDrillQuestions(
   )
 }
 
+/* ------------------------------------------------------------------ */
+/* Kuota subtopik TIU untuk tryout (bankfix6, v2.15.7)                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Kisi-kisi KepmenPANRB 674/2026 mencantumkan penalaran induktif
+ * (verbal) dan penalaran matriks (figural) secara eksplisit, sedangkan
+ * analogi kata tidak lagi disebut. Sampling uniform murni membuat
+ * komposisi tryout mengikuti porsi pool apa adanya (sesudah bankfix6:
+ * induktif 199/3.979 = 5,0%, matriks 40/3.979 = 1,0%, analogi
+ * 448/3.979 = 11,3%), sehingga matriks praktis tidak pernah muncul
+ * (ekspektasi 0,35 soal per Akbar) dan analogi justru mendominasi
+ * kelompok verbal (ekspektasi 3,9 soal per Akbar).
+ *
+ * Kuota di bawah menyeimbangkan komposisi ke arah penekanan
+ * kisi-kisi, tanpa mengarang proporsi resmi (Kepmen tidak menetapkan
+ * jumlah soal per subtopik):
+ * - Akbar (35 TIU): induktif minimal 3 (8,6%), matriks minimal 2
+ *   (5,7%; ia memikul hampir seluruh wakil figural karena pool
+ *   'Figural' lama tinggal 12 soal), analogi maksimal 2.
+ * - Kilat (10 TIU): induktif minimal 1, matriks minimal 1,
+ *   analogi maksimal 1.
+ * Minimum adalah LANTAI, bukan plafon: sisa slot diisi dari seluruh
+ * pool non-analogi (termasuk sisa induktif/matriks), baru kemudian
+ * analogi sampai cap-nya, dan terakhir (hanya bila pool nyaris habis)
+ * sisa pool apa pun, supaya jumlah soal tidak pernah kurang.
+ * Kuota hanya berlaku di tryout; drill per topik (pickDrillQuestions)
+ * tidak berubah. TWK dan TKP tetap uniform.
+ */
+const TIU_KEY_INDUKTIF = 'penalaran induktif'
+const TIU_KEY_MATRIKS = 'penalaran matriks'
+const TIU_KEYS_ANALOGI: ReadonlySet<string> = new Set([
+  'analogi verbal',
+  'analogi pasangan kata',
+  'analogi kalimat',
+])
+
+interface TiuQuota {
+  induktifMin: number
+  matriksMin: number
+  analogiMax: number
+}
+
+const TIU_QUOTA_FULL: TiuQuota = { induktifMin: 3, matriksMin: 2, analogiMax: 2 }
+const TIU_QUOTA_MINI: TiuQuota = { induktifMin: 1, matriksMin: 1, analogiMax: 1 }
+
+function topicKeyOf(q: Question): string {
+  return q.subtopik.toLowerCase().trim()
+}
+
+/**
+ * Pilih soal TIU untuk tryout dengan kuota subtopik (lihat komentar
+ * TIU_QUOTA di atas). Memakai ulang pickFromPool per kelompok supaya
+ * aturan anti-ulang (belum dilihat dulu, daur ulang salah-dulu) tetap
+ * berlaku di dalam setiap kelompok.
+ */
+function pickTryoutTiu(
+  n: number,
+  seenOrder: readonly string[],
+  wrongIds: ReadonlySet<string>,
+  quota: TiuQuota,
+): DrillPick {
+  const pool = getQuestions('TIU')
+  const picked: Question[] = []
+  const pickedIds = new Set<string>()
+  let rotated = false
+  const take = (sub: Question[], count: number) => {
+    if (count <= 0) return
+    const fresh = sub.filter((q) => !pickedIds.has(q.id))
+    if (fresh.length === 0) return
+    const p = pickFromPool(fresh, count, seenOrder, wrongIds)
+    for (const q of p.questions) {
+      picked.push(q)
+      pickedIds.add(q.id)
+    }
+    rotated = rotated || p.rotated
+  }
+  take(pool.filter((q) => topicKeyOf(q) === TIU_KEY_MATRIKS), quota.matriksMin)
+  take(pool.filter((q) => topicKeyOf(q) === TIU_KEY_INDUKTIF), quota.induktifMin)
+  take(pool.filter((q) => !TIU_KEYS_ANALOGI.has(topicKeyOf(q))), n - picked.length)
+  take(
+    pool.filter((q) => TIU_KEYS_ANALOGI.has(topicKeyOf(q))),
+    Math.min(quota.analogiMax, n - picked.length),
+  )
+  // Fallback terakhir: pool non-analogi + analogi di bawah cap belum
+  // cukup (hanya mungkin bila pool TIU nyaris habis), ambil sisa apa
+  // pun supaya jumlah soal tryout tidak pernah kurang.
+  take(pool, n - picked.length)
+  return { questions: shuffle(picked), rotated }
+}
+
 /**
  * Pilih soal tryout: mini 30 soal (10 TWK + 10 TIU + 10 TKP) atau
  * simulasi lengkap 110 soal (30 TWK + 35 TIU + 45 TKP), urutan per bagian.
  * Mengutamakan soal yang belum dilihat di tiap bagian.
+ * Bagian TIU memakai kuota subtopik (pickTryoutTiu); TWK/TKP uniform.
  * @param mode - 'mini' (default) atau 'full'
  * @param wrongIds - id soal yang pernah dijawab salah (aturan daur
  *   ulang v2.11: yang pernah salah didahulukan saat soal baru habis)
@@ -263,11 +367,13 @@ export function pickTryoutQuestions(
   const questions: Question[] = []
   let rotated = false
   for (const materi of MATERI_LIST) {
-    const n =
-      mode === 'full'
-        ? SIMULASI_QUESTIONS_PER_SECTION[materi]
-        : TRYOUT_QUESTIONS_PER_SECTION
-    const pick = pickFromPool(getQuestions(materi), n, seenOrder, wrong)
+    const n = isFullScaleMode(mode)
+      ? SIMULASI_QUESTIONS_PER_SECTION[materi]
+      : TRYOUT_QUESTIONS_PER_SECTION
+    const pick =
+      materi === 'TIU'
+        ? pickTryoutTiu(n, seenOrder, wrong, isFullScaleMode(mode) ? TIU_QUOTA_FULL : TIU_QUOTA_MINI)
+        : pickFromPool(getQuestions(materi), n, seenOrder, wrong)
     questions.push(...pick.questions)
     rotated = rotated || pick.rotated
   }
@@ -317,7 +423,7 @@ export function scoreTryout(
     }
   }
 
-  const full = mode === 'full'
+  const full = isFullScaleMode(mode)
   const scaled: Record<Materi, number> = full
     ? { ...scores }
     : {
@@ -351,7 +457,7 @@ export function scoreTryout(
  */
 export function scoreFromRecord(record: TryoutRecord): TryoutScore {
   const mode: TryoutMode = record.mode ?? 'mini'
-  const full = mode === 'full'
+  const full = isFullScaleMode(mode)
   const scores: Record<Materi, number> = {
     TWK: record.twk,
     TIU: record.tiu,

@@ -61,7 +61,7 @@ export const PACKAGES: Package[] = [
     id: 'monthly',
     label: 'Bulanan',
     price: 20000,
-    anchorPrice: 30000,
+    anchorPrice: 25000,
     durationLabel: 'Premium 30 hari',
     days: 30,
     hero: false,

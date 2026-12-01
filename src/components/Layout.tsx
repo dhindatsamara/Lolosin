@@ -7,6 +7,7 @@ import { cx } from '../lib/utils'
 import { Mascot } from './Mascot'
 import { AccountMenu } from './AccountMenu'
 import { NotificationBell } from './NotificationBell'
+import { BattleInvitePopup } from './BattleInvitePopup'
 import { CelebrationHost } from './gamifikasi/Celebration'
 import {
   BookIcon,
@@ -364,7 +365,7 @@ export function Layout() {
       </header>
 
       {/* Konten halaman */}
-      <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-28 lg:px-8 lg:pt-8 lg:pb-16">
+      <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-28 lg:px-8 lg:pt-8 lg:pb-6">
         <Outlet />
       </main>
 
@@ -396,12 +397,19 @@ export function Layout() {
                   diisi di lib/site.ts. Selama null, tombol disembunyikan
                   total, bukan placeholder mailto. */}
               {FEEDBACK_EMAIL && (
-                <a
-                  href={`mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(FEEDBACK_SUBJECT)}`}
-                  className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-300 hover:text-accent-200"
-                >
-                  Kirim saran ke pengembang
-                </a>
+                <>
+                  <a
+                    href={`mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(FEEDBACK_SUBJECT)}`}
+                    className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-300 hover:text-accent-200"
+                  >
+                    Kirim saran atau laporkan soal bermasalah
+                  </a>
+                  <p className="mt-1 text-xs leading-relaxed font-medium text-white/50">
+                    Nemu soal atau kunci jawaban yang keliru? Kirim
+                    lewat email di atas, sertakan screenshot soalnya
+                    ya.
+                  </p>
+                </>
               )}
             </div>
             <nav aria-label="Navigasi footer">
@@ -484,6 +492,10 @@ export function Layout() {
       <JumpButtons />
       {/* Host perayaan gamifikasi (naik level, lencana, milestone streak) */}
       <CelebrationHost />
+      {/* Pop-up undangan battle 1v1 yang baru masuk (v2.24). Di
+          Layout berarti tampil di semua halaman app, tapi tidak di
+          /admin yang dirender di luar Layout. */}
+      <BattleInvitePopup />
     </div>
   )
 }

@@ -10,7 +10,7 @@
 import { MASCOT_NAME } from './mascot'
 
 /** Tautan Lolosin yang disertakan di setiap teks berbagi. */
-export const LOLOSIN_URL = 'https://lolosin.netlify.app/'
+export const LOLOSIN_URL = 'https://lolosin.my.id/'
 
 /**
  * Durasi minimum share yang sungguhan (v2.7): share sheet butuh user

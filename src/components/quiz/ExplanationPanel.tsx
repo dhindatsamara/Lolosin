@@ -1,6 +1,7 @@
 import type { Opsi, Question } from '../../lib/questions'
 import { MathText } from '../MathText'
 import { scoreQuestion, visibleOptions } from '../../lib/quiz'
+import { questionReportHref } from '../../lib/site'
 import { cx } from '../../lib/utils'
 import { CheckIcon } from '../icons'
 
@@ -136,6 +137,21 @@ export function ExplanationPanel({ question, selected }: ExplanationPanelProps) 
           </p>
         )}
       </div>
+
+      {/* Laporkan soal ini (v2.15.13): mailto ke email pengembang
+          dengan ID soal, subtes, dan subtopik sudah terisi. Muncul
+          di semua tempat panel ini tampil (ulasan tryout + review
+          Latihan). Disembunyikan bila email belum diatur. */}
+      {questionReportHref(question) && (
+        <div className="border-t border-dashed border-line-strong pt-2.5 text-right">
+          <a
+            href={questionReportHref(question) ?? undefined}
+            className="text-xs font-bold text-primary-700 hover:underline"
+          >
+            Laporkan soal ini
+          </a>
+        </div>
+      )}
     </div>
   )
 }

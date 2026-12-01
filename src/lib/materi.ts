@@ -164,6 +164,17 @@ export function getSection(
   return getDocument(docId)?.sections.find((s) => s.id === sectionId)
 }
 
+/**
+ * Urutan baca satu dokumen = urutan TAMPIL di daftar materi, yaitu hasil
+ * `groupSectionsBySubtopik()` yang diflatten. Di beberapa dokumen, seksi
+ * satu subtopik tidak kontigu di array mentah; navigasi dan "lanjutkan
+ * membaca" wajib mengikuti urutan grup ini supaya tombol berikutnya tidak
+ * melompati seksi yang di daftar terlihat masih satu bab (bankfix8).
+ */
+export function flattenGroupedSections(doc: MateriDoc): MateriSection[] {
+  return groupSectionsBySubtopik(doc).flatMap((g) => g.sections)
+}
+
 /** Bagian sebelum/sesudah dalam satu dokumen, beserta posisinya. */
 export function getSectionNav(
   docId: string | undefined,
@@ -174,7 +185,8 @@ export function getSectionNav(
   index: number
   total: number
 } {
-  const sections = getSections(docId)
+  const doc = getDocument(docId)
+  const sections = doc ? flattenGroupedSections(doc) : []
   const index = sections.findIndex((s) => s.id === sectionId)
   if (index < 0) {
     return { prev: undefined, next: undefined, index: -1, total: sections.length }
@@ -555,13 +567,13 @@ export function overallReadProgress(
   return toProgress(done, TOTAL_SECTIONS)
 }
 
-/** Bagian pertama yang belum dibaca dalam satu dokumen. */
+/** Bagian pertama yang belum dibaca dalam satu dokumen (urutan tampil grup). */
 export function getNextUnreadSection(
   doc: MateriDoc,
   readSections: Iterable<string>,
 ): MateriSection | undefined {
   const read = toReadSet(readSections)
-  return doc.sections.find((s) => !read.has(s.id))
+  return flattenGroupedSections(doc).find((s) => !read.has(s.id))
 }
 
 /** Progres baca satu grup (gabungan semua dokumennya). */
@@ -586,7 +598,7 @@ export function groupNextUnreadSection(
 ): SectionEntry | undefined {
   const read = toReadSet(readSections)
   for (const doc of group.docs) {
-    const section = doc.sections.find((s) => !read.has(s.id))
+    const section = flattenGroupedSections(doc).find((s) => !read.has(s.id))
     if (section) return { doc, section }
   }
   return undefined

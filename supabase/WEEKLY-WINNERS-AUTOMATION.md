@@ -68,7 +68,7 @@ celah itu.
   percobaan. Sama dengan aturan anti-spam v1.
 - Seri (total sama) — ATURAN DIPUTUSKAN Dhinda 2026-11-15 20:52:
   (1) skor total tertinggi menang; (2) kalau total seri, yang LOLOS
-  SEMUA ambang batas (TWK ≥65, TIU ≥80, TKP ≥156) menang atas yang
+  SEMUA ambang batas (TWK ≥65, TIU ≥80, TKP ≥166) menang atas yang
   ada subtesnya tidak lolos — cermin aturan CPNS beneran, gagal satu
   subtes = tidak lolos walau total tinggi; (3) kalau masih seri, yang
   lebih dulu selesai menang (finished_at paling awal). Di SQL:
@@ -324,7 +324,7 @@ Cek jadwal dan riwayat jalan di `select * from cron.job;` dan
 - Juara per formasi: badge prestise saja, TANPA premium. Premium
   hanya untuk juara global.
 - Aturan seri DIPUTUSKAN 2026-11-15 20:52: total tertinggi, lalu yang
-  lolos semua ambang batas (TWK ≥65, TIU ≥80, TKP ≥156), lalu yang
+  lolos semua ambang batas (TWK ≥65, TIU ≥80, TKP ≥166), lalu yang
   paling dulu selesai.
 - Hadiah juara mingguan ditulis di web sebagai marketing (landing
   page + halaman Peringkat, v2.2.3).

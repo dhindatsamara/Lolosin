@@ -29,4 +29,32 @@ export const OFFICIAL_LINKS: OfficialLink[] = [
 export const FEEDBACK_EMAIL: string | null = 'lolosin.app@gmail.com'
 
 /** Subjek default email saran dari footer. */
-export const FEEDBACK_SUBJECT = 'Saran untuk Lolosin'
+export const FEEDBACK_SUBJECT = 'Saran atau laporan soal untuk Lolosin'
+
+/**
+ * Bangun tautan mailto "Laporkan soal ini" untuk satu soal
+ * (v2.15.13): subjek berisi ID soal, badan berisi ID soal, subtes,
+ * dan subtopik, disusul baris kosong buat jenis masalah dan kalimat
+ * petunjuk melampirkan screenshot. Lampiran memang tidak bisa
+ * ditempel otomatis lewat mailto (batasan browser), jadi pengguna
+ * melampirkannya sendiri di aplikasi emailnya. Mengembalikan null
+ * bila FEEDBACK_EMAIL belum diisi (tautan disembunyikan).
+ */
+export function questionReportHref(question: {
+  id: string
+  materi: string
+  subtopik?: string
+}): string | null {
+  if (!FEEDBACK_EMAIL) return null
+  const subject = `Laporan soal [${question.id}]`
+  const body = [
+    `ID soal: ${question.id}`,
+    `Subtes: ${question.materi}`,
+    `Subtopik: ${question.subtopik ?? '-'}`,
+    '',
+    'Jenis masalah (kunci / pembahasan / soal): ',
+    '',
+    'Lampirkan screenshot soal ini di email ini ya.',
+  ].join('\n')
+  return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}

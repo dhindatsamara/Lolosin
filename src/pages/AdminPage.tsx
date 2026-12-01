@@ -52,7 +52,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { JSX } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuthUser } from '../lib/auth'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import {
@@ -396,6 +396,7 @@ function SidebarContent({
   onClose,
   collapsed = false,
   onToggleCollapse,
+  onExitRequest,
 }: {
   tab: TabId
   onNavigate: (id: TabId) => void
@@ -405,6 +406,8 @@ function SidebarContent({
   collapsed?: boolean
   /** Toggle collapse, hanya di sidebar desktop. */
   onToggleCollapse?: () => void
+  /** Minta konfirmasi keluar dari panel admin. */
+  onExitRequest: () => void
 }) {
   return (
     <div className="flex h-full flex-col">
@@ -502,18 +505,19 @@ function SidebarContent({
         ))}
       </nav>
       <div className="border-t border-white/10 p-3">
-        <Link
-          to="/"
+        <button
+          type="button"
+          onClick={onExitRequest}
           aria-label={collapsed ? 'Kembali ke aplikasi' : undefined}
           title={collapsed ? 'Kembali ke aplikasi' : undefined}
           className={cx(
-            'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white',
+            'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white',
             collapsed && 'justify-center px-0',
           )}
         >
           <ArrowLeftIcon />
           {!collapsed && 'Kembali ke aplikasi'}
-        </Link>
+        </button>
       </div>
     </div>
   )
@@ -521,9 +525,13 @@ function SidebarContent({
 
 export function AdminPage() {
   const { user, loading: authLoading } = useAuthUser()
+  const navigate = useNavigate()
   const [adminStatus, setAdminStatus] = useState<AdminStatus | null>(null)
   const [tab, setTab] = useState<TabId>('statistik')
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  /* v2.15.3: konfirmasi sebelum keluar dari panel admin, supaya
+     tidak kepencet tanpa sengaja di tengah pekerjaan. */
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false)
   /* v2.14.3: sidebar desktop bisa di-collapse jadi rel ikon; pilihan
      disimpan di localStorage supaya bertahan antar kunjungan. */
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
@@ -668,6 +676,7 @@ export function AdminPage() {
             onNavigate={goTo}
             collapsed={sidebarCollapsed}
             onToggleCollapse={toggleSidebarCollapsed}
+            onExitRequest={() => setExitConfirmOpen(true)}
           />
         </div>
       </div>
@@ -685,6 +694,7 @@ export function AdminPage() {
               tab={tab}
               onNavigate={goTo}
               onClose={() => setSidebarOpen(false)}
+              onExitRequest={() => setExitConfirmOpen(true)}
             />
           </div>
         </div>
@@ -733,6 +743,18 @@ export function AdminPage() {
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        open={exitConfirmOpen}
+        title="Keluar dari panel admin?"
+        body="Kamu akan kembali ke aplikasi Lolosin. Panel admin bisa dibuka lagi kapan saja dari Profil."
+        confirmLabel="Ya, keluar"
+        onConfirm={() => {
+          setExitConfirmOpen(false)
+          navigate('/')
+        }}
+        onCancel={() => setExitConfirmOpen(false)}
+      />
     </div>
   )
 }
@@ -938,7 +960,7 @@ function StatistikModule() {
     {
       label: 'Akbar selesai minggu ini',
       value: stats.akbarMingguIni,
-      note: 'Simulasi CAT 110 soal yang selesai.',
+      note: 'Tryout Akbar 110 soal yang selesai.',
     },
   ]
   return (

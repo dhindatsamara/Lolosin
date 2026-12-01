@@ -47,7 +47,7 @@ export interface Profile {
  * mendarat di beranda dalam keadaan login; user Google baru yang
  * belum punya profil diarahkan App ke /auth untuk melengkapi username.
  */
-export const AUTH_REDIRECT_URL = 'https://lolosin.netlify.app/'
+export const AUTH_REDIRECT_URL = 'https://lolosin.my.id/'
 
 /** Pesan saat Supabase belum terkonfigurasi. */
 export const AUTH_NOT_CONFIGURED_MESSAGE = 'Fitur akun belum aktif'

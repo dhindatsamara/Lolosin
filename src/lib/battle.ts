@@ -14,15 +14,14 @@
  * battle diturunkan dari soal tersimpannya (semua satu materi berarti
  * kategori itu, campuran berarti Campur), jadi tidak butuh kolom baru.
  *
- * Selain kode dan link, host bisa mengundang lewat username: guest_id
- * diisi id profil yang diundang selagi status masih 'waiting'. Lawan
- * melihat undangan masuk lewat query guest_id = id saya, lalu menerima
- * (status jadi 'active') atau menolak (status jadi 'cancelled'). RLS
- * yang sudah ada di migrasi 002 mengizinkan semua langkah ini: SELECT
- * terbuka untuk user login, UPDATE hanya host atau guest battle itu.
- * joinBattle sengaja tetap menolak battle yang guest_id-nya sudah
- * terisi, supaya battle undangan tidak bisa direbut orang lain lewat
- * kode; penerimaan undangan memakai acceptBattleInvite.
+ * Host mengundang lawan lewat username: guest_id diisi id profil
+ * yang diundang selagi status masih 'waiting'. Lawan melihat
+ * undangan masuk lewat query guest_id = id saya, lalu menerima
+ * (status jadi 'active') atau menolak (status jadi 'cancelled').
+ * RLS yang sudah ada di migrasi 002 mengizinkan semua langkah ini:
+ * SELECT terbuka untuk user login, UPDATE hanya host atau guest
+ * battle itu. Gabung pakai kode DIHAPUS (keputusan Dhinda 21 Nov
+ * 2026): battle 1v1 hanya lewat undangan username.
  *
  * Semua fungsi di sini tidak pernah melempar error ke pemanggil:
  * kegagalan Supabase dikembalikan sebagai { ok: false, error } dengan
@@ -120,6 +119,11 @@ export interface BattleChannelHandlers {
   onLeft?: (payload: { userId: string }) => void
   /** Dipanggil saat daftar user yang online di channel berubah. */
   onPresence?: (presentUserIds: string[]) => void
+}
+
+/** Handle langganan perubahan undangan masuk: berhenti berlangganan. */
+export interface InviteSubscription {
+  unsubscribe: () => void
 }
 
 /** Handle channel broadcast: kirim event atau berhenti berlangganan. */
@@ -420,42 +424,6 @@ export async function getBattleById(
 }
 
 /**
- * Gabung battle sebagai lawan. Hanya berhasil bila battle masih
- * menunggu dan belum ada lawan (dicek atomik di query, jadi dua orang
- * yang gabung bersamaan tidak bisa sama-sama masuk). Host tidak bisa
- * gabung ke battle-nya sendiri.
- */
-export async function joinBattle(
-  battle: BattleRow,
-  guestId: string,
-): Promise<BattleResult<BattleRow>> {
-  if (!isSupabaseConfigured() || !supabase) return NOT_CONFIGURED
-  if (battle.host_id === guestId) {
-    return failed('Itu battle buatanmu sendiri, bagikan kodenya ke lawan ya.')
-  }
-  if (battle.status !== 'waiting' || battle.guest_id !== null) {
-    return failed('Battle ini sudah dimulai atau sudah penuh.')
-  }
-  try {
-    const { data, error } = await supabase
-      .from('battle_sessions')
-      .update({ guest_id: guestId, status: 'active' })
-      .eq('id', battle.id)
-      .eq('status', 'waiting')
-      .is('guest_id', null)
-      .select()
-      .maybeSingle()
-    if (error) return failed('Gagal gabung battle, coba lagi ya.')
-    if (!data) return failed('Battle ini sudah dimulai atau sudah penuh.')
-    const updated = parseBattleRow(data)
-    if (!updated) return failed('Gagal gabung battle, coba lagi ya.')
-    return { ok: true, data: updated }
-  } catch {
-    return failed('Koneksi bermasalah, coba lagi ya.')
-  }
-}
-
-/**
  * Cari profil dari username. Username dinormalisasi (trim + huruf
  * kecil) mengikuti aturan di lib/auth.ts, jadi pencarian tidak peduli
  * kapital. Dipakai host saat mengundang teman lewat username.
@@ -488,10 +456,9 @@ export async function findProfileByUsername(
 
 /**
  * Undang satu user ke battle yang masih menunggu, dengan mengisi
- * guest_id baris battle. Battle jadi khusus untuk yang diundang:
- * joinBattle menolak battle yang guest_id-nya sudah terisi, jadi
- * tidak bisa direbut orang lain lewat kode. Dicek atomik di query,
- * jadi undangan gagal bila lawan lain sudah gabung duluan. RLS
+ * guest_id baris battle. Battle jadi khusus untuk yang diundang
+ * (tidak ada lagi gabung pakai kode). Dicek atomik di query, jadi
+ * undangan gagal bila lawan lain sudah gabung duluan. RLS
  * mengizinkan update ini karena pemanggil adalah host battle itu.
  */
 export async function inviteGuestToBattle(
@@ -554,8 +521,8 @@ export async function getIncomingInvites(userId: string): Promise<BattleRow[]> {
 
 /**
  * Terima undangan battle: status 'waiting' jadi 'active' untuk battle
- * yang guest_id-nya memang user ini. Pasangan joinBattle untuk jalur
- * undangan (joinBattle menolak battle yang guest_id-nya sudah terisi).
+ * yang guest_id-nya memang user ini. Satu-satunya cara masuk battle
+ * sebagai lawan (gabung pakai kode dihapus 21 Nov 2026).
  * RLS mengizinkan update ini karena pemanggil adalah guest battle itu.
  */
 export async function acceptBattleInvite(
@@ -637,6 +604,70 @@ export async function submitBattleResult(
     return { ok: true, data: battle }
   } catch {
     return failed('Koneksi bermasalah, coba lagi ya.')
+  }
+}
+
+/**
+ * Tolak undangan battle (jalur TAMU yang diundang, battle masih
+ * 'waiting'). Sengaja dibedakan dari abandonBattle: penolakan menandai
+ * finished_at sebagai penanda "battle berakhir karena ditolak tamu",
+ * supaya pengundang bisa diberi tahu lewat lonceng notifikasi.
+ * Battle yang dibatalkan sendiri oleh host (abandonBattle) TIDAK
+ * punya penanda ini, jadi tidak pernah tampil sebagai "ditolak".
+ * Tanpa kolom baru: finished_at memang kolom yang sudah ada.
+ */
+export async function declineBattleInvite(
+  battleId: string,
+): Promise<boolean> {
+  if (!isSupabaseConfigured() || !supabase) return false
+  try {
+    const { error } = await supabase
+      .from('battle_sessions')
+      .update({
+        status: 'cancelled',
+        finished_at: new Date().toISOString(),
+      })
+      .eq('id', battleId)
+      .eq('status', 'waiting')
+    return !error
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Daftar undangan battle yang DITOLAK tamu untuk pengundang: battle
+ * yang host_id-nya user ini, status 'cancelled', ada tamunya, dan
+ * punya penanda penolakan (finished_at terisi, lihat
+ * declineBattleInvite), dibuat dalam 7 hari terakhir, terbaru dulu.
+ * Battle yang dibatalkan host sendiri tidak punya penanda itu dan
+ * tidak pernah masuk daftar ini. Tidak pernah melempar.
+ */
+export async function getDeclinedBattleInvites(
+  userId: string,
+): Promise<BattleRow[]> {
+  if (!isSupabaseConfigured() || !supabase) return []
+  try {
+    const sejak = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+    const { data, error } = await supabase
+      .from('battle_sessions')
+      .select('*')
+      .eq('host_id', userId)
+      .eq('status', 'cancelled')
+      .not('guest_id', 'is', null)
+      .not('finished_at', 'is', null)
+      .gte('created_at', sejak.toISOString())
+      .order('created_at', { ascending: false })
+      .limit(10)
+    if (error || !data) return []
+    const rows: BattleRow[] = []
+    for (const row of data) {
+      const parsed = parseBattleRow(row)
+      if (parsed) rows.push(parsed)
+    }
+    return rows
+  } catch {
+    return []
   }
 }
 
@@ -834,6 +865,55 @@ export function subscribeBattleChannel(
           // Gagal kirim broadcast: halaman tetap jalan via polling.
         })
     },
+    unsubscribe: () => {
+      void client.removeChannel(channel).catch(() => {
+        // Abaikan.
+      })
+    },
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Langganan Realtime undangan masuk (postgres_changes)                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Berlangganan perubahan baris battle_sessions yang guest_id-nya
+ * adalah user ini, lewat postgres_changes. Tabel battle_sessions
+ * SUDAH masuk publikasi supabase_realtime sejak migrasi 002, jadi
+ * langganan ini jalan tanpa migrasi atau perubahan skema apa pun.
+ * Setiap perubahan (undangan baru masuk, undangan dibatalkan host,
+ * status berubah) memanggil onChange; pemanggil lalu menyegarkan
+ * daftar undangannya sendiri lewat getIncomingInvites, jadi payload
+ * mentahnya tidak perlu diurai di sini. Mengembalikan null bila
+ * Supabase belum terkonfigurasi. Pemanggil wajib memanggil
+ * unsubscribe saat komponen dilepas. Langganan ini hanya pemercepat:
+ * bila koneksi Realtime gagal, polling pemanggil tetap menemukan
+ * undangan yang sama.
+ */
+export function subscribeIncomingBattleInvites(
+  userId: string,
+  onChange: () => void,
+): InviteSubscription | null {
+  if (!isSupabaseConfigured() || !supabase) return null
+  const client = supabase
+  const channel: RealtimeChannel = client.channel(
+    `battle-invites:${userId}`,
+  )
+  channel.on(
+    'postgres_changes',
+    {
+      event: '*',
+      schema: 'public',
+      table: 'battle_sessions',
+      filter: `guest_id=eq.${userId}`,
+    },
+    () => {
+      onChange()
+    },
+  )
+  channel.subscribe()
+  return {
     unsubscribe: () => {
       void client.removeChannel(channel).catch(() => {
         // Abaikan.

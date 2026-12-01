@@ -65,6 +65,12 @@ export function tryoutShareText(mode: TryoutMode, total: number): string {
       `${total}/550! Yuk coba juga: ${LOLOSIN_URL}`
     )
   }
+  if (mode === 'simulasi') {
+    return (
+      `Aku baru selesai Simulasi CAT di Lolosin dengan total ` +
+      `${total}/550! Yuk coba juga: ${LOLOSIN_URL}`
+    )
+  }
   return (
     `Aku baru selesai tryout kilat di Lolosin dengan total ` +
     `${total}/150! Yuk coba juga: ${LOLOSIN_URL}`

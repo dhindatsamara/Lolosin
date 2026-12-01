@@ -71,9 +71,19 @@ interface Statement {
 
 type Phase = 'idle' | 'playing' | 'finished'
 
+/** Teks opsi "semua benar" dan sejenisnya: bukan proposisi yang bisa dinilai benar/salah sebagai klaim. */
+const POLA_KLAIM_SEMUA = /semua\s+(benar|pilihan|jawaban)/i
+
 /**
  * Pool pernyataan: soal TWK/TIU yang kuncinya valid, opsi kuncinya
  * punya teks, dan minimal 2 opsi non-kosong (null-safe).
+ *
+ * Saringan tambahan (bankfix8, audit 28 Nov 2026): soal yang opsi mana pun
+ * berteks "Semua benar/pilihan/jawaban ..." dikeluarkan, karena teks itu
+ * akan tampil harfiah sebagai klaim dan tidak membentuk pernyataan yang
+ * bisa dinilai. Soal bertabel/berstruktur baris (stem mengandung '|' atau
+ * newline) juga dikeluarkan: mode kilat ini menampilkan stem ringkas,
+ * struktur tabelnya akan lebur dan membingungkan.
  */
 function buildPool(): Question[] {
   return QUIZABLE_QUESTIONS.filter((q) => {
@@ -81,7 +91,10 @@ function buildPool(): Question[] {
     if (q.kunci === null) return false
     const visible = visibleOptions(q)
     if (visible.length < 2) return false
-    return visible.includes(q.kunci)
+    if (!visible.includes(q.kunci)) return false
+    if (visible.some((opsi) => POLA_KLAIM_SEMUA.test(q.pilihan[opsi]))) return false
+    if (q.soal.includes('|') || q.soal.includes('\n')) return false
+    return true
   })
 }
 
@@ -101,9 +114,16 @@ function makeStatement(question: Question): Statement {
   return { question, claim: question.pilihan[pick], isTrue: false }
 }
 
-/** Potong teks panjang dengan elipsis. */
+/**
+ * Potong teks panjang dengan elipsis. Newline DIPERTAHANKAN (hanya spasi/tab
+ * beruntun yang dirapikan) supaya struktur baris stem tidak lebur; komponen
+ * pemanggil merender dengan whitespace-pre-line.
+ */
 function truncate(text: string, maxChars: number): string {
-  const clean = text.trim().replace(/\s+/g, ' ')
+  const clean = text
+    .trim()
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
   if (clean.length <= maxChars) return clean
   return `${clean.slice(0, maxChars).trimEnd()}...`
 }

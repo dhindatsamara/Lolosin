@@ -258,7 +258,7 @@ function TopicRow({
         </p>
         <Button
           size="sm"
-          variant={featured ? 'secondary' : 'outline'}
+          variant="secondary"
           onClick={onStart}
           disabled={total === 0}
           className="shrink-0"

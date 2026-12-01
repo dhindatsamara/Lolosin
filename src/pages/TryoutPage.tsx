@@ -31,6 +31,7 @@ import {
   type TryoutMode,
 } from '../lib/quiz'
 import { useAuthUser } from '../lib/auth'
+import { getAdminStatus } from '../lib/admin'
 import { buildAttempt, reconstructAttempt } from '../lib/attempts'
 import {
   getStore,
@@ -126,18 +127,21 @@ type Mode = 'info' | 'running'
 const MODE_LABEL: Record<TryoutMode, string> = {
   mini: 'Tryout kilat',
   full: 'Tryout Akbar',
+  simulasi: 'Simulasi CAT',
 }
 
 /** Label mode di tengah kalimat. */
 const MODE_LABEL_KALIMAT: Record<TryoutMode, string> = {
   mini: 'tryout kilat',
   full: 'tryout akbar',
+  simulasi: 'simulasi CAT',
 }
 
 /** Label mode di riwayat (sama dengan label mode di kartu). */
 const HISTORY_LABEL: Record<TryoutMode, string> = {
   mini: 'Tryout kilat',
   full: 'Tryout Akbar',
+  simulasi: 'Simulasi CAT',
 }
 
 /** Filter daftar riwayat: semua, atau satu mode saja. */
@@ -150,21 +154,23 @@ const HISTORY_FILTERS: { value: HistoryFilter; label: string }[] = [
   { value: 'mini', label: 'Tryout Kilat' },
 ]
 
-/** Total maksimum satu mode: 150 untuk mini, 550 untuk simulasi. */
+/** Total maksimum satu mode: 150 untuk mini, 550 untuk skala asli. */
 const MODE_MAX_TOTAL: Record<TryoutMode, number> = {
   mini: TRYOUT_MAX_PER_SECTION * 3,
   full:
     ORIGINAL_MAX.TWK + ORIGINAL_MAX.TIU + ORIGINAL_MAX.TKP,
+  simulasi:
+    ORIGINAL_MAX.TWK + ORIGINAL_MAX.TIU + ORIGINAL_MAX.TKP,
 }
 
 function timeLimitSeconds(mode: TryoutMode): number {
-  return mode === 'full'
+  return mode !== 'mini'
     ? SIMULASI_TIME_LIMIT_SECONDS
     : TRYOUT_TIME_LIMIT_SECONDS
 }
 
 function xpForMode(mode: TryoutMode): number {
-  return mode === 'full' ? XP_SIMULASI_COMPLETE : XP_TRYOUT_COMPLETE
+  return mode !== 'mini' ? XP_SIMULASI_COMPLETE : XP_TRYOUT_COMPLETE
 }
 
 /** Mode satu entri riwayat; riwayat lama (tanpa field mode) = mini. */
@@ -306,12 +312,25 @@ export function TryoutPage() {
   // alur mulai biasa. State dibersihkan supaya modal tidak muncul
   // lagi saat kembali ke halaman ini.
   const autoStartRef = useRef(false)
+  // Permintaan mulai Simulasi CAT dari halaman khususnya (v2.15.13):
+  // tidak langsung dibuka di sini, tapi menunggu hasil cek admin
+  // (guard lapis kedua; guard utama di halaman /tryout/simulasi).
+  const [simulasiRequested, setSimulasiRequested] = useState(false)
   useEffect(() => {
     if (autoStartRef.current) return
     const state = (location.state ?? {}) as { startMode?: unknown }
-    if (state.startMode !== 'full' && state.startMode !== 'mini') return
+    if (
+      state.startMode !== 'full' &&
+      state.startMode !== 'mini' &&
+      state.startMode !== 'simulasi'
+    )
+      return
     autoStartRef.current = true
-    setPendingMode(state.startMode)
+    if (state.startMode === 'simulasi') {
+      setSimulasiRequested(true)
+    } else {
+      setPendingMode(state.startMode)
+    }
     navigate('/tryout', { replace: true })
   }, [location.state, navigate])
 
@@ -320,6 +339,34 @@ export function TryoutPage() {
   // di state (key = ISO awal jendela event). Tamu / Supabase belum
   // aktif = tidak ada peringkat (riwayat Akbar butuh login).
   const { user } = useAuthUser()
+  // Status admin (v2.15.13): hanya untuk kartu + guard Simulasi CAT.
+  // Pengecekan tampilan saja, sama seperti panel admin: user lain
+  // tidak melihat apa pun soal fitur ini.
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [adminChecked, setAdminChecked] = useState(false)
+  useEffect(() => {
+    if (!user) {
+      setIsAdmin(false)
+      setAdminChecked(false)
+      return
+    }
+    let cancelled = false
+    void getAdminStatus(user.id).then((status) => {
+      if (cancelled) return
+      setIsAdmin(status.isAdmin)
+      setAdminChecked(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [user])
+  // Buka modal Simulasi CAT hanya setelah cek admin selesai dan
+  // terbukti admin; permintaan dari non-admin gugur diam-diam.
+  useEffect(() => {
+    if (!simulasiRequested || !adminChecked) return
+    setSimulasiRequested(false)
+    if (isAdmin) setPendingMode('simulasi')
+  }, [simulasiRequested, adminChecked, isAdmin])
   const [eventRanks, setEventRanks] = useState<
     Map<string, EventRank | null>
   >(new Map())
@@ -355,9 +402,17 @@ export function TryoutPage() {
     }
   }, [tryoutHistory, user])
 
-  // Filter daftar riwayat (v2.12.1): default semua.
+  // Filter daftar riwayat (v2.12.1): default semua. Chip Simulasi
+  // CAT hanya untuk admin (v2.15.13), user lain tidak berubah.
   const [historyFilter, setHistoryFilter] =
     useState<HistoryFilter>('semua')
+  const historyFilters: { value: HistoryFilter; label: string }[] =
+    isAdmin
+      ? [
+          ...HISTORY_FILTERS,
+          { value: 'simulasi', label: 'Simulasi CAT' },
+        ]
+      : HISTORY_FILTERS
 
   // State sesi jalan
   const [tryoutMode, setTryoutMode] = useState<TryoutMode>('mini')
@@ -412,7 +467,7 @@ export function TryoutPage() {
       // state navigasi; bila masih 'sending', halaman hasil membaca
       // hasil akhirnya dari promise yang disimpan leaderboard.ts.
       let leaderboardStatus: LeaderboardSubmitStatus = 'mini'
-      if (sessionMode === 'full') {
+      if (sessionMode !== 'mini') {
         if (!isSupabaseConfigured()) {
           leaderboardStatus = 'not-configured'
         } else {
@@ -499,6 +554,15 @@ export function TryoutPage() {
     const sessionMode = pendingMode
     if (!sessionMode) return
     setPendingMode(null)
+    // Simulasi CAT (v2.15.13): khusus admin, tanpa batas percobaan
+    // dan tanpa cek jatah gratis. Status admin dicek ulang di sini
+    // sebagai guard terakhir sebelum sesi benar-benar dimulai.
+    if (sessionMode === 'simulasi') {
+      if (!isAdmin) return
+      setLimitBlock(null)
+      startTryout(sessionMode)
+      return
+    }
     const access = await checkTryoutAccess(sessionMode, {
       userId: user?.id ?? null,
       history: tryoutHistory,
@@ -781,6 +845,35 @@ export function TryoutPage() {
         </Card>
       </Link>
 
+      {/* Simulasi CAT khusus admin (v2.15.13): kartu ini HANYA
+          dirender untuk akun admin (profiles.is_admin). User lain
+          tidak melihatnya sama sekali; Tryout Akbar tetap satu-satunya
+          simulasi 110 soal untuk mereka. */}
+      {isAdmin && (
+        <Link to="/tryout/simulasi" className="block">
+          <Card className="flex items-center gap-3 border-accent-200 bg-accent-50 p-4 transition-all hover:shadow-soft-lg active:scale-[0.98]">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-400 text-ink">
+              <ClockIcon width={22} height={22} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-extrabold">
+                Simulasi CAT (khusus admin)
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed font-medium text-ink/60">
+                {SIMULASI_TOTAL_QUESTIONS} soal ·{' '}
+                {SIMULASI_TIME_LIMIT_MINUTES} menit · bisa diulang kapan
+                aja tanpa batas, di luar jadwal Tryout Akbar.
+              </p>
+            </div>
+            <ChevronRightIcon
+              width={18}
+              height={18}
+              className="shrink-0 text-ink/60"
+            />
+          </Card>
+        </Link>
+      )}
+
       {/* Tryout kilat (v2.11): satu-satunya mode yang bisa dimulai
           langsung dari sini. Mode full 110 soal hanya lewat Tryout
           Akbar (kartu di atas); kartu Simulasi CAT dihapus supaya
@@ -935,7 +1028,7 @@ export function TryoutPage() {
         <p className="mt-2 text-xs leading-relaxed font-medium text-ink/60">
           Biar lulus keseluruhan, ketiga bagian harus melewati passing
           grade-nya masing-masing. Passing grade aslinya dari KepmenPANRB
-          406/2026.
+          674/2026.
         </p>
       </section>
 
@@ -949,7 +1042,7 @@ export function TryoutPage() {
             role="group"
             aria-label="Filter riwayat tryout"
           >
-            {HISTORY_FILTERS.map((f) => (
+            {historyFilters.map((f) => (
               <button
                 key={f.value}
                 type="button"
@@ -970,7 +1063,9 @@ export function TryoutPage() {
             <p className="text-sm font-medium text-ink/60">
               {historyFilter === 'full'
                 ? 'Belum ada Tryout Akbar di riwayatmu.'
-                : 'Belum ada Tryout Kilat di riwayatmu.'}
+                : historyFilter === 'simulasi'
+                  ? 'Belum ada Simulasi CAT di riwayatmu.'
+                  : 'Belum ada Tryout Kilat di riwayatmu.'}
             </p>
           ) : (
           <div className="flex flex-col gap-2">
@@ -1046,7 +1141,7 @@ export function TryoutPage() {
         title="Mulai sekarang?"
         modeLabel={pendingMode ? MODE_LABEL[pendingMode] : ''}
         summary={
-          pendingMode === 'full'
+          pendingMode !== null && pendingMode !== 'mini'
             ? `${SIMULASI_TOTAL_QUESTIONS} soal · ${SIMULASI_TIME_LIMIT_MINUTES} menit`
             : `${TRYOUT_TOTAL_QUESTIONS} soal · ${TRYOUT_TIME_LIMIT_MINUTES} menit`
         }

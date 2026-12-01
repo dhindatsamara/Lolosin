@@ -53,6 +53,7 @@ import {
   setCurrentUserId,
   setScopedItem,
 } from './storage'
+import { runTopicMigrationOnce } from './topicMigration'
 
 /**
  * Key dasar store. Key yang dipakai di localStorage adalah scoped key
@@ -350,7 +351,7 @@ export function parseStoreState(raw: string): StoreState {
             typeof r === 'object' &&
             r !== null &&
             typeof r.date === 'string' &&
-            (r.mode === undefined || r.mode === 'mini' || r.mode === 'full') &&
+            (r.mode === undefined || r.mode === 'mini' || r.mode === 'full' || r.mode === 'simulasi') &&
             typeof r.twk === 'number' &&
             typeof r.tiu === 'number' &&
             typeof r.tkp === 'number' &&
@@ -529,6 +530,9 @@ export function getStore(): StoreState {
     cached = loadFromStorage()
     // Normalisasi streak putus jalan sekali saat load; simpan bila berubah.
     if (normalizeStreak(cached)) persist(cached)
+    // Migrasi satu kali kunci topicStats ke label kanonis bankfix5b
+    // (v2.15.4); simpan bila ada kunci yang dipetakan.
+    if (runTopicMigrationOnce(cached)) persist(cached)
   }
   return cached
 }

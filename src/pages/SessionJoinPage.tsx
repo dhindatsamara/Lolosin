@@ -2,9 +2,18 @@
  * Ikut sesi ala Quizizz (/main/sesi).
  *
  * Alur: masukkan kode sesi, gabung (maks 50 pemain per sesi), tunggu
- * host memulai, jawab 10 soal yang sama dengan semua pemain, lihat
- * posisi di leaderboard, lalu podium akhir. Ikut main gratis, wajib
- * login. Host yang memulai dan mengakhiri sesi.
+ * host memulai, jawab soal yang sama dengan semua pemain (jumlahnya
+ * dipilih host), lihat posisi di leaderboard, lalu podium akhir.
+ * Ikut main gratis, wajib login. Host yang memulai dan mengakhiri
+ * sesi. Di lobi, baris pemain milik host berlabel "Host"; bila host
+ * memilih peran host saja (tidak ada baris pemain miliknya, lihat
+ * hostIsPlaying di lib/session.ts), tampil penanda bahwa host cuma
+ * memandu.
+ *
+ * Di akhir (fase done dan finished) pemain bisa meninjau lagi semua
+ * soal sesi: mana yang benar, mana yang salah, jawaban dia vs kunci,
+ * plus pembahasan per soal (SessionReviewList). Tinjauan dibangun
+ * dari jawaban yang tersimpan di perangkat pemain ini saja.
  *
  * Setiap jawaban dikirim ke database (update game_players.score) dan
  * disiarkan lewat broadcast, supaya leaderboard host ikut berubah.
@@ -20,6 +29,7 @@ import { visibleOptions } from '../lib/quiz'
 import {
   getGameSessionByCode,
   getGameSessionById,
+  hostIsPlaying,
   joinGameSession,
   leaveGameSession,
   listGamePlayers,
@@ -37,10 +47,10 @@ import { Card } from '../components/ui/Card'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { MathText } from '../components/MathText'
 import { OptionButton } from '../components/quiz/OptionButton'
+import { SessionReviewList } from '../components/quiz/SessionReviewList'
 import { ConfirmModal } from '../components/quiz/ConfirmModal'
 import {
   ArrowLeftIcon,
-  CheckIcon,
   InfoIcon,
   PlayIcon,
   TrophyIcon,
@@ -271,7 +281,8 @@ export function SessionJoinPage() {
     setPhase('done')
   }
 
-  const total = questions.length || 10
+  const total =
+    questions.length || session?.question_ids.length || 0
   const question = questions[index]
   const answeredCount = me?.answered_count ?? Object.keys(answers).length
   const myRank =
@@ -350,8 +361,8 @@ export function SessionJoinPage() {
           </h1>
           <p className="mt-1 text-sm leading-relaxed text-ink/60">
             Masukkan kode sesi dari host, lalu tunggu host memulai.
-            Semua pemain menjawab 10 soal yang sama, pemenang naik
-            podium di akhir. Ikut main gratis.
+            Semua pemain menjawab soal yang sama (jumlahnya diatur
+            host), pemenang naik podium di akhir. Ikut main gratis.
           </p>
         </header>
 
@@ -409,7 +420,7 @@ export function SessionJoinPage() {
           </h1>
           <p className="mt-1 text-sm text-ink/60">
             Tunggu host memulai sesi. Soal muncul otomatis begitu sesi
-            dimulai.
+            dimulai. Sesi ini berisi {session.question_ids.length} soal.
           </p>
         </header>
 
@@ -436,14 +447,23 @@ export function SessionJoinPage() {
                     {player.display_name.slice(0, 1).toUpperCase()}
                   </span>
                   {player.display_name}
-                  {player.user_id === userId && (
-                    <Badge tone="amber" className="ml-auto">
-                      Kamu
-                    </Badge>
-                  )}
+                  <span className="ml-auto flex shrink-0 gap-1">
+                    {player.user_id === session.host_id && (
+                      <Badge tone="green">Host</Badge>
+                    )}
+                    {player.user_id === userId && (
+                      <Badge tone="amber">Kamu</Badge>
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>
+          )}
+          {players.length > 0 && !hostIsPlaying(session, players) && (
+            <p className="mt-3 flex items-center gap-2 rounded-xl bg-ink/5 px-3 py-2 text-sm font-semibold">
+              <Badge tone="green">Host</Badge>
+              Host cuma memandu sesi ini, tidak ikut menjawab.
+            </p>
           )}
         </Card>
 
@@ -473,7 +493,7 @@ export function SessionJoinPage() {
 
   if (phase === 'done' && session) {
     return (
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
         <Card className="p-6 text-center">
           <TrophyIcon
             width={40}
@@ -498,6 +518,19 @@ export function SessionJoinPage() {
             </Link>
           </div>
         </Card>
+
+        {questions.length > 0 && Object.keys(answers).length > 0 && (
+          <section aria-label="Tinjauan jawabanmu">
+            <h2 className="mb-2 font-display text-base font-extrabold">
+              Tinjauan jawabanmu
+            </h2>
+            <p className="mb-3 text-sm text-ink/60">
+              Ketuk satu soal buat lihat jawabanmu, kuncinya, dan
+              pembahasannya.
+            </p>
+            <SessionReviewList questions={questions} answers={answers} />
+          </section>
+        )}
       </div>
     )
   }
@@ -579,49 +612,15 @@ export function SessionJoinPage() {
         </Card>
 
         {questions.length > 0 && Object.keys(answers).length > 0 && (
-          <section aria-label="Ringkasan jawabanmu">
+          <section aria-label="Tinjauan jawabanmu">
             <h2 className="mb-2 font-display text-base font-extrabold">
-              Ringkasan jawabanmu
+              Tinjauan jawabanmu
             </h2>
-            <div className="flex flex-col gap-2">
-              {questions.map((q, i) => {
-                const answer = answers[q.id]
-                const benar = answer !== undefined && answer === q.kunci
-                return (
-                  <Card key={q.id} className="flex items-start gap-3 py-3">
-                    <span
-                      className={
-                        benar
-                          ? 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-100 text-primary-700'
-                          : 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700'
-                      }
-                    >
-                      {benar ? (
-                        <CheckIcon width={15} height={15} />
-                      ) : (
-                        <XIcon width={15} height={15} />
-                      )}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm leading-snug font-semibold">
-                        <span className="text-ink/60">Soal {i + 1} · </span>
-                        {q.soal.length > 90
-                          ? `${q.soal.slice(0, 90)}...`
-                          : q.soal}
-                      </p>
-                      <p className="mt-0.5 text-xs font-medium text-ink/60">
-                        {benar
-                          ? 'Benar'
-                          : `Jawabanmu ${answer ?? 'kosong'} · kunci ${q.kunci}`}
-                      </p>
-                    </div>
-                    <Badge tone="neutral" className="shrink-0">
-                      {q.materi}
-                    </Badge>
-                  </Card>
-                )
-              })}
-            </div>
+            <p className="mb-3 text-sm text-ink/60">
+              Ketuk satu soal buat lihat jawabanmu, kuncinya, dan
+              pembahasannya.
+            </p>
+            <SessionReviewList questions={questions} answers={answers} />
           </section>
         )}
 

@@ -1,10 +1,11 @@
 /**
  * Battle 1v1 (/main/battle dan /main/battle/:code).
  *
- * Alur: lobi (buat battle lalu dapat kode 6 karakter, atau gabung
- * dengan kode) lalu menunggu lawan, arena 10 soal yang sama, lalu
- * layar hasil. Pemenang = skor benar terbanyak, seri = total waktu
- * tercepat.
+ * Alur: lobi (buat battle lalu undang lawan lewat username) lalu
+ * menunggu lawan, arena 10 soal yang sama, lalu layar hasil.
+ * Pemenang = skor benar terbanyak, seri = total waktu tercepat.
+ * Gabung pakai kode DIHAPUS (keputusan Dhinda 21 Nov 2026):
+ * battle 1v1 hanya lewat undangan username.
  *
  * Progres lawan tampil live lewat broadcast channel; polling ringan
  * tiap 3 detik jadi cadangan bila Realtime tidak tersambung. Satu
@@ -16,7 +17,7 @@
  * yang sama, jadi perbandingannya adil di V1.
  */
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getMyProfile, useAuthUser } from '../lib/auth'
 import {
   abandonBattle,
@@ -24,6 +25,7 @@ import {
   countCorrect,
   createBattle,
   decideBattleWinner,
+  declineBattleInvite,
   deriveBattleCategoryFromIds,
   findProfileByUsername,
   finishBattleEarly,
@@ -33,8 +35,6 @@ import {
   getBattleUsernames,
   getIncomingInvites,
   inviteGuestToBattle,
-  joinBattle,
-  normalizeGameCode,
   resolveGameQuestions,
   submitBattleResult,
   subscribeBattleChannel,
@@ -59,7 +59,6 @@ import {
   ClockIcon,
   CrownIcon,
   InfoIcon,
-  ShareIcon,
   SwordsIcon,
   TrophyIcon,
   XIcon,
@@ -70,7 +69,6 @@ const POLL_MS = 3000
 type Phase =
   | 'loading'
   | 'lobby'
-  | 'join'
   | 'invite'
   | 'waiting'
   | 'arena'
@@ -129,25 +127,19 @@ function formatTime(ms: number): string {
 
 export function BattlePage() {
   const { code } = useParams<{ code?: string }>()
-  const [searchParams] = useSearchParams()
-  /* Kode dari link undang (/#/main/battle?code=XXXXXX). */
-  const queryCode = searchParams.get('code')
   const navigate = useNavigate()
   const { user, loading: authLoading } = useAuthUser()
   const configured = isSupabaseConfigured()
 
   const [phase, setPhase] = useState<Phase>(
-    code ?? queryCode ? 'loading' : 'lobby',
+    code ? 'loading' : 'lobby',
   )
   const [battle, setBattle] = useState<BattleRow | null>(null)
   const [role, setRole] = useState<BattleRole | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [joinCode, setJoinCode] = useState('')
   const [username, setUsername] = useState('')
   const [names, setNames] = useState<Record<string, string>>({})
-  const [copied, setCopied] = useState(false)
-  const [linkCopied, setLinkCopied] = useState(false)
   const [showCancelConfirm, setShowCancelConfirm] = useState(false)
   const [category, setCategory] = useState<BattleCategory>('campur')
   const [inviteUsername, setInviteUsername] = useState('')
@@ -183,13 +175,12 @@ export function BattlePage() {
     }
   }, [userId])
 
-  /* Muat battle dari kode di URL: path /:code, atau query ?code= dari
-     link undang. Tanpa kode berarti lobi: reset state battle supaya
-     tombol "Ke lobi battle" dan batal battle selalu mendarat di lobi
-     yang bersih (komponen ini dipakai dua rute, jadi state tidak
-     ke-reset sendiri saat pindah rute). */
+  /* Muat battle dari kode di URL (path /:code). Tanpa kode berarti
+     lobi: reset state battle supaya tombol "Ke lobi battle" dan batal
+     battle selalu mendarat di lobi yang bersih (komponen ini dipakai
+     dua rute, jadi state tidak ke-reset sendiri saat pindah rute). */
   useEffect(() => {
-    const effectiveCode = code ?? queryCode
+    const effectiveCode = code
     if (!effectiveCode) {
       setBattle(null)
       setRole(null)
@@ -209,9 +200,6 @@ export function BattlePage() {
     }
     let cancelled = false
     setPhase('loading')
-    /* Isi otomatis kolom kode gabung, supaya kode dari link tetap
-       terlihat bila user akhirnya mendarat di lobi. */
-    setJoinCode(normalizeGameCode(effectiveCode))
     getBattleByCode(effectiveCode).then((result) => {
       if (cancelled) return
       if (!result.ok || !result.data) {
@@ -254,12 +242,12 @@ export function BattlePage() {
         setPhase('arena')
         return
       }
-      if (row.status === 'waiting' && row.guest_id === null) {
-        setPhase('join')
-        return
-      }
-      if (row.status === 'waiting' && row.guest_id !== null) {
-        setMessage('Battle ini khusus untuk lawan yang diundang host.')
+      /* Bukan host dan bukan tamu undangan: battle 1v1 hanya lewat
+         undangan username, tidak bisa gabung dari link. */
+      if (row.status === 'waiting') {
+        setMessage(
+          'Battle ini khusus untuk lawan yang diundang host. Minta host mengundangmu lewat username ya.',
+        )
         setPhase('error')
         return
       }
@@ -269,7 +257,7 @@ export function BattlePage() {
     return () => {
       cancelled = true
     }
-  }, [code, queryCode, authLoading, configured, userId])
+  }, [code, authLoading, configured, userId])
 
   /* Username kedua pemain, untuk layar hasil dan arena. */
   useEffect(() => {
@@ -353,7 +341,6 @@ export function BattlePage() {
       phase !== 'waiting' &&
       phase !== 'arena' &&
       phase !== 'done' &&
-      phase !== 'join' &&
       phase !== 'invite'
     ) {
       return
@@ -406,28 +393,6 @@ export function BattlePage() {
     return () => clearInterval(timer)
   }, [phase])
 
-  /* Salin kode battle. */
-  async function handleCopyCode(codeToCopy: string) {
-    try {
-      await navigator.clipboard.writeText(codeToCopy)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      setMessage('Gagal menyalin kode, salin manual aja ya.')
-    }
-  }
-
-  /* Salin link undang battle. */
-  async function handleCopyLink(link: string) {
-    try {
-      await navigator.clipboard.writeText(link)
-      setLinkCopied(true)
-      setTimeout(() => setLinkCopied(false), 2000)
-    } catch {
-      setMessage('Gagal menyalin link, salin manual aja ya.')
-    }
-  }
-
   async function handleCreate() {
     if (!userId) return
     setBusy(true)
@@ -439,48 +404,6 @@ export function BattlePage() {
       return
     }
     navigate(`/main/battle/${result.data.code}`)
-  }
-
-  async function handleJoinByCode() {
-    if (!userId) return
-    const clean = joinCode.trim().toUpperCase()
-    if (clean.length === 0) {
-      setMessage('Isi dulu kode battle-nya ya.')
-      return
-    }
-    setBusy(true)
-    setMessage(null)
-    const found = await getBattleByCode(clean)
-    if (!found.ok || !found.data) {
-      setBusy(false)
-      setMessage(found.error ?? 'Kode battle tidak ditemukan, cek lagi ya.')
-      return
-    }
-    const joined = await joinBattle(found.data, userId)
-    setBusy(false)
-    if (!joined.ok || !joined.data) {
-      setMessage(joined.error ?? 'Gagal gabung battle, coba lagi ya.')
-      return
-    }
-    navigate(`/main/battle/${joined.data.code}`)
-  }
-
-  async function handleJoinThis() {
-    if (!userId || !battle) return
-    setBusy(true)
-    setMessage(null)
-    const joined = await joinBattle(battle, userId)
-    setBusy(false)
-    if (!joined.ok || !joined.data) {
-      setMessage(joined.error ?? 'Gagal gabung battle, coba lagi ya.')
-      setPhase('error')
-      return
-    }
-    setBattle(joined.data)
-    setRole('guest')
-    setQuestions(resolveGameQuestions(joined.data.question_ids))
-    startTimeRef.current = Date.now()
-    setPhase('arena')
   }
 
   /* Undang teman lewat username: cari profilnya, lalu isi guest_id
@@ -536,11 +459,13 @@ export function BattlePage() {
     setPhase('arena')
   }
 
-  /* Tolak undangan battle: sesi dibatalkan. Dari layar undangan,
+  /* Tolak undangan battle: sesi dibatalkan lewat jalur penolakan
+     tamu (declineBattleInvite, ada penanda penolakan supaya
+     pengundang dikabari lewat lonceng). Dari layar undangan,
      kembali ke lobi; dari kartu undangan di lobi, kartunya hilang. */
   async function handleDeclineInvite(invite: BattleRow) {
     setBusy(true)
-    await abandonBattle(invite.id)
+    await declineBattleInvite(invite.id)
     setBusy(false)
     setInvites((prev) => prev.filter((row) => row.id !== invite.id))
     setMessage('Undangan battle ditolak.')
@@ -631,10 +556,6 @@ export function BattlePage() {
   const battleCategory: BattleCategory = battle
     ? deriveBattleCategoryFromIds(battle.question_ids)
     : 'campur'
-  /* Link undang: rute /main/battle dengan query ?code= (HashRouter). */
-  const shareLink = battle
-    ? `${window.location.origin}/#/main/battle?code=${battle.code}`
-    : ''
   const myCorrect = countCorrect(questions, answers)
   const answeredCount = Object.keys(answers).length
   const total = questions.length || GAME_QUESTION_COUNT
@@ -762,9 +683,9 @@ export function BattlePage() {
             Battle 1v1
           </h1>
           <p className="mt-1 text-sm leading-relaxed text-ink/60">
-            Buat battle lalu bagikan kodenya, atau masukkan kode battle
-            temanmu. 10 soal yang sama, yang paling banyak benar menang,
-            seri ditentukan waktu tercepat.
+            Buat battle lalu undang temanmu lewat username. 10 soal yang
+            sama, yang paling banyak benar menang, seri ditentukan waktu
+            tercepat.
           </p>
         </header>
 
@@ -827,8 +748,8 @@ export function BattlePage() {
             Buat battle baru
           </h2>
           <p className="text-sm leading-relaxed text-ink/60">
-            Kamu jadi host. Setelah battle dibuat, bagikan kode 6
-            karakternya atau link-nya ke lawanmu.
+            Kamu jadi host. Setelah battle dibuat, undang lawanmu lewat
+            username.
           </p>
           <fieldset>
             <legend className="text-sm font-semibold text-ink/70">
@@ -867,79 +788,6 @@ export function BattlePage() {
           <Button size="lg" onClick={handleCreate} disabled={busy}>
             {busy ? 'Lagi membuat...' : 'Buat battle'}
           </Button>
-        </Card>
-
-        <Card className="flex flex-col gap-3">
-          <h2 className="font-display text-lg font-extrabold">
-            Gabung battle teman
-          </h2>
-          <label
-            htmlFor="battle-code"
-            className="text-sm font-semibold text-ink/70"
-          >
-            Kode battle (6 karakter)
-          </label>
-          <input
-            id="battle-code"
-            type="text"
-            value={joinCode}
-            onChange={(e) =>
-              setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))
-            }
-            maxLength={6}
-            placeholder="Misal K7Q2XA"
-            autoCapitalize="characters"
-            className="rounded-xl border border-line bg-white px-4 py-3 font-display text-lg font-bold tracking-[0.2em] uppercase outline-none placeholder:font-sans placeholder:text-sm placeholder:font-medium placeholder:normal-case placeholder:tracking-normal focus:border-primary-600"
-          />
-          <Button
-            size="lg"
-            variant="outline"
-            onClick={handleJoinByCode}
-            disabled={busy || joinCode.trim().length === 0}
-          >
-            {busy ? 'Lagi gabung...' : 'Gabung battle'}
-          </Button>
-        </Card>
-      </div>
-    )
-  }
-
-  if (phase === 'join' && battle) {
-    return (
-      <div className="mx-auto w-full max-w-3xl">
-        <Card className="p-6 text-center">
-          <p className="kicker">Kode {battle.code}</p>
-          <h1 className="mt-2 font-display text-2xl font-extrabold">
-            Diajak battle nih
-          </h1>
-          <p className="mt-2 text-sm leading-relaxed text-ink/60">
-            Host battle ini adalah{' '}
-            <span className="font-bold text-ink">
-              {names[battle.host_id] ?? 'seorang pejuang'}
-            </span>
-            . Begitu kamu gabung, battle langsung mulai dan kalian
-            mengerjakan 10 soal yang sama.
-          </p>
-          <p className="mt-3">
-            <span
-              className={`inline-block rounded-full px-2.5 py-1 text-xs font-extrabold ${CATEGORY_CHIP[battleCategory]}`}
-            >
-              Kategori: {CATEGORY_LABEL[battleCategory]}
-            </span>
-          </p>
-          {message && (
-            <p className="mt-3 text-sm font-medium text-ink/70">{message}</p>
-          )}
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-center">
-            <Button size="lg" onClick={handleJoinThis} disabled={busy}>
-              {busy ? 'Lagi gabung...' : 'Gabung battle ini'}
-            </Button>
-            <Link to="/main/battle">
-              <Button size="lg" variant="outline">
-                Bukan, ke lobi aja
-              </Button>
-            </Link>
-          </div>
         </Card>
       </div>
     )
@@ -1001,21 +849,8 @@ export function BattlePage() {
             Menunggu lawan gabung
           </h1>
           <p className="mt-1 text-sm text-ink/60">
-            Bagikan kode atau link ini ke temanmu. Battle mulai otomatis
-            begitu lawan gabung.
-          </p>
-        </header>
-        {message && (
-          <p className="rounded-2xl border border-line bg-white px-4 py-3 text-sm font-medium text-ink/70 shadow-soft">
-            {message}
-          </p>
-        )}
-        <Card className="text-center">
-          <p className="text-xs font-extrabold tracking-wide text-ink/60 uppercase">
-            Kode battle
-          </p>
-          <p className="mt-1 font-display text-5xl font-extrabold tracking-[0.15em]">
-            {battle.code}
+            Undang temanmu lewat username di bawah. Battle mulai otomatis
+            begitu undangan diterima.
           </p>
           <p className="mt-3">
             <span
@@ -1024,35 +859,16 @@ export function BattlePage() {
               Kategori: {CATEGORY_LABEL[battleCategory]}
             </span>
           </p>
-          <Button
-            variant="outline"
-            className="mt-4"
-            onClick={() => handleCopyCode(battle.code)}
-          >
-            <ShareIcon width={16} height={16} />
-            {copied ? 'Kode tersalin' : 'Salin kode'}
-          </Button>
-          <div className="mt-4 border-t border-line pt-4 text-left">
-            <p className="text-xs font-extrabold tracking-wide text-ink/60 uppercase">
-              Link undang
-            </p>
-            <p className="mt-1 truncate rounded-xl bg-paper px-3 py-2 text-sm font-medium text-ink/70">
-              {shareLink}
-            </p>
-            <Button
-              variant="outline"
-              className="mt-2"
-              onClick={() => handleCopyLink(shareLink)}
-            >
-              <ShareIcon width={16} height={16} />
-              {linkCopied ? 'Link tersalin' : 'Salin link'}
-            </Button>
-          </div>
           <p className="mt-3 flex items-center justify-center gap-1.5 text-sm font-medium text-ink/60">
             <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary-600" />
             Lagi menunggu lawan...
           </p>
-        </Card>
+        </header>
+        {message && (
+          <p className="rounded-2xl border border-line bg-white px-4 py-3 text-sm font-medium text-ink/70 shadow-soft">
+            {message}
+          </p>
+        )}
         <Card className="flex flex-col gap-3">
           <h2 className="font-display text-lg font-extrabold">
             Undang teman lewat username
@@ -1089,7 +905,6 @@ export function BattlePage() {
               />
               <Button
                 size="lg"
-                variant="outline"
                 onClick={handleInviteByUsername}
                 disabled={busy || inviteUsername.trim().length === 0}
               >
