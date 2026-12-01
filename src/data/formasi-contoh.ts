@@ -17,6 +17,26 @@
  * Skema Formasi di bawah sudah mengikuti kolom tabel SSCASN, jadi
  * tidak perlu mengubah komponen.
  *
+ * PEMBARUAN v2.15.8 (26 Nov 2026): jalur di atas tergantikan. Halaman
+ * Daftar Formasi SSCASN ternyata mengambil datanya dari API JSON
+ * publik BKN (api-rekrutmen.bkn.go.id/portal/api/spf), jadi sekarang
+ * ada scripts/fetch-formasi.mjs yang mengambil + memetakan data resmi
+ * ke berkas-berkas chunk src/data/formasi/formasi-2026-<nn>.json
+ * (plus manifes src/data/formasi-index.json), dan src/data/formasi.ts
+ * memuat + menggabungkannya sebagai data resmi (chunk terpisah)
+ * dengan FORMASI_CONTOH di file ini sebagai cadangan selama data
+ * resmi belum terbit. Status contoh kini ditentukan loader di
+ * formasi.ts; IS_DATA_CONTOH di bawah hanya dipertahankan untuk
+ * kompatibilitas.
+ *
+ * PEMBARUAN v2.17 (1 Des 2026): skema direstruktur. Satu objek
+ * Formasi = satu baris resmi dengan kuotanya sendiri, dan
+ * kualifikasi menjadi array string (satu elemen per alternatif).
+ * Baris contoh di bawah sudah dikelompokkan dengan kunci
+ * instansi+jabatan+unitPenempatan+jenisFormasi; hasilnya tetap 34
+ * objek karena tidak ada dua baris contoh yang berbagi kunci yang
+ * sama (tiap objek berkualifikasi satu elemen).
+ *
  * Rentang gaji di sini adalah angka CONTOH yang realistis untuk
  * CPNS (gaji pokok + tunjangan, bervariasi per instansi dan golongan),
  * bukan angka resmi dari pengumuman instansi mana pun.
@@ -28,18 +48,29 @@ export interface Formasi {
   id: string
   instansi: string
   jabatan: string
-  /** Jenjang + jurusan, mis. "S1 Akuntansi". */
-  kualifikasi: string
+  /** Daftar kualifikasi yang diterima formasi ini, satu elemen per
+   * alternatif (jenjang + jurusan, mis. "S1 Akuntansi"). Satu objek
+   * Formasi mewakili satu baris resmi; alternatif kualifikasi TIDAK
+   * lagi dipecah menjadi baris terpisah (restruktur v2.17). */
+  kualifikasi: string[]
   /** Satuan kerja penempatan. */
   unitPenempatan: string
   provinsi: string
   kotaKab: string
   kuota: number
-  /** Batas bawah rentang penghasilan (rupiah per bulan, contoh). */
-  gajiMin: number
-  /** Batas atas rentang penghasilan (rupiah per bulan, contoh). */
-  gajiMax: number
+  /** Batas bawah rentang penghasilan resmi (rupiah per bulan).
+   * Opsional: tidak semua pengumuman mencantumkan penghasilan;
+   * kosong berarti tidak diumumkan, bukan nol. */
+  gajiMin?: number
+  /** Batas atas rentang penghasilan resmi (rupiah per bulan). */
+  gajiMax?: number
   jenisInstansi: JenisInstansi
+  /** Jenis formasi dari SSCASN, mis. "UMUM" atau "CUM LAUDE".
+   * Opsional; data contoh tidak mengisinya. */
+  jenisFormasi?: string
+  /** Asal baris data: "api" (API SSCASN) atau "pdf-resmi" (parse PDF
+   * pengumuman resmi instansi). Opsional; data contoh tidak mengisinya. */
+  sumber?: string
 }
 
 /** Penanda data contoh. Ubah ke false saat data resmi sudah masuk. */
@@ -53,7 +84,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-01',
     instansi: 'Kementerian Keuangan',
     jabatan: 'Analis Anggaran Ahli Pertama',
-    kualifikasi: 'S1 Akuntansi',
+    kualifikasi: ['S1 Akuntansi'],
     unitPenempatan: 'Direktorat Jenderal Anggaran',
     provinsi: 'DKI Jakarta',
     kotaKab: 'Jakarta Pusat',
@@ -66,7 +97,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-02',
     instansi: 'Kementerian Keuangan',
     jabatan: 'Pranata Keuangan APBN Terampil',
-    kualifikasi: 'D3 Akuntansi',
+    kualifikasi: ['D3 Akuntansi'],
     unitPenempatan: 'Kantor Pelayanan Perbendaharaan Negara Jakarta',
     provinsi: 'DKI Jakarta',
     kotaKab: 'Jakarta Selatan',
@@ -79,7 +110,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-03',
     instansi: 'Kementerian Keuangan',
     jabatan: 'Analis Kebijakan Ahli Pertama',
-    kualifikasi: 'S1 Ekonomi',
+    kualifikasi: ['S1 Ekonomi'],
     unitPenempatan: 'Badan Kebijakan Fiskal',
     provinsi: 'DKI Jakarta',
     kotaKab: 'Jakarta Pusat',
@@ -92,7 +123,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-04',
     instansi: 'Mahkamah Agung',
     jabatan: 'Analis Perkara Peradilan Ahli Pertama',
-    kualifikasi: 'S1 Hukum',
+    kualifikasi: ['S1 Hukum'],
     unitPenempatan: 'Kepaniteraan Mahkamah Agung',
     provinsi: 'DKI Jakarta',
     kotaKab: 'Jakarta Pusat',
@@ -105,7 +136,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-05',
     instansi: 'Mahkamah Agung',
     jabatan: 'Pengelola Perkara',
-    kualifikasi: 'D3 Administrasi',
+    kualifikasi: ['D3 Administrasi'],
     unitPenempatan: 'Pengadilan Negeri Surabaya',
     provinsi: 'Jawa Timur',
     kotaKab: 'Surabaya',
@@ -118,7 +149,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-06',
     instansi: 'Mahkamah Agung',
     jabatan: 'Analis Perkara Peradilan Ahli Pertama',
-    kualifikasi: 'S1 Hukum',
+    kualifikasi: ['S1 Hukum'],
     unitPenempatan: 'Pengadilan Negeri Mataram',
     provinsi: 'Nusa Tenggara Barat',
     kotaKab: 'Mataram',
@@ -131,7 +162,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-07',
     instansi: 'Kementerian Pendidikan Tinggi, Sains, dan Teknologi',
     jabatan: 'Analis Kebijakan Ahli Pertama',
-    kualifikasi: 'S1 Pendidikan',
+    kualifikasi: ['S1 Pendidikan'],
     unitPenempatan: 'Sekretariat Jenderal',
     provinsi: 'DKI Jakarta',
     kotaKab: 'Jakarta Pusat',
@@ -144,7 +175,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-08',
     instansi: 'Kementerian Pendidikan Tinggi, Sains, dan Teknologi',
     jabatan: 'Pranata Laboratorium Pendidikan Terampil',
-    kualifikasi: 'D3 Kimia',
+    kualifikasi: ['D3 Kimia'],
     unitPenempatan: 'Institut Teknologi Bandung',
     provinsi: 'Jawa Barat',
     kotaKab: 'Bandung',
@@ -157,7 +188,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-09',
     instansi: 'Kementerian Kesehatan',
     jabatan: 'Dokter Ahli Pertama',
-    kualifikasi: 'Profesi Dokter',
+    kualifikasi: ['Profesi Dokter'],
     unitPenempatan: 'RSUP Nasional Dr. Cipto Mangunkusumo',
     provinsi: 'DKI Jakarta',
     kotaKab: 'Jakarta Pusat',
@@ -170,7 +201,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-10',
     instansi: 'Kementerian Kesehatan',
     jabatan: 'Perawat Terampil',
-    kualifikasi: 'D3 Keperawatan',
+    kualifikasi: ['D3 Keperawatan'],
     unitPenempatan: 'RSUP Dr. Wahidin Sudirohusodo',
     provinsi: 'Sulawesi Selatan',
     kotaKab: 'Makassar',
@@ -183,7 +214,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-11',
     instansi: 'Kementerian Kesehatan',
     jabatan: 'Apoteker Ahli Pertama',
-    kualifikasi: 'Profesi Apoteker',
+    kualifikasi: ['Profesi Apoteker'],
     unitPenempatan: 'RSUP Dr. Kariadi',
     provinsi: 'Jawa Tengah',
     kotaKab: 'Semarang',
@@ -196,7 +227,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-12',
     instansi: 'Badan Kepegawaian Negara',
     jabatan: 'Analis SDM Aparatur Ahli Pertama',
-    kualifikasi: 'S1 Administrasi Negara',
+    kualifikasi: ['S1 Administrasi Negara'],
     unitPenempatan: 'Kantor Regional I BKN Yogyakarta',
     provinsi: 'DI Yogyakarta',
     kotaKab: 'Yogyakarta',
@@ -209,7 +240,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-13',
     instansi: 'Kementerian Pendayagunaan Aparatur Negara dan Reformasi Birokrasi',
     jabatan: 'Analis Kebijakan Ahli Pertama',
-    kualifikasi: 'S1 Ilmu Pemerintahan',
+    kualifikasi: ['S1 Ilmu Pemerintahan'],
     unitPenempatan: 'Deputi Bidang Reformasi Birokrasi',
     provinsi: 'DKI Jakarta',
     kotaKab: 'Jakarta Selatan',
@@ -222,7 +253,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-14',
     instansi: 'Kepolisian Negara Republik Indonesia',
     jabatan: 'Analis Kebijakan Ahli Pertama',
-    kualifikasi: 'S1 Hukum',
+    kualifikasi: ['S1 Hukum'],
     unitPenempatan: 'Divisi Humas Polri',
     provinsi: 'DKI Jakarta',
     kotaKab: 'Jakarta Selatan',
@@ -235,7 +266,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-15',
     instansi: 'Kepolisian Negara Republik Indonesia',
     jabatan: 'Pranata Komputer Ahli Pertama',
-    kualifikasi: 'S1 Informatika',
+    kualifikasi: ['S1 Informatika'],
     unitPenempatan: 'Divisi Teknologi Informasi dan Komunikasi',
     provinsi: 'DKI Jakarta',
     kotaKab: 'Jakarta Selatan',
@@ -248,7 +279,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-16',
     instansi: 'Kejaksaan Agung',
     jabatan: 'Jaksa Ahli Pertama',
-    kualifikasi: 'S1 Hukum',
+    kualifikasi: ['S1 Hukum'],
     unitPenempatan: 'Kejaksaan Tinggi DKI Jakarta',
     provinsi: 'DKI Jakarta',
     kotaKab: 'Jakarta Selatan',
@@ -261,7 +292,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-17',
     instansi: 'Kejaksaan Agung',
     jabatan: 'Pengelola Penanganan Perkara',
-    kualifikasi: 'D3 Hukum',
+    kualifikasi: ['D3 Hukum'],
     unitPenempatan: 'Kejaksaan Negeri Medan',
     provinsi: 'Sumatera Utara',
     kotaKab: 'Medan',
@@ -274,7 +305,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-18',
     instansi: 'Kementerian Komunikasi dan Digital',
     jabatan: 'Pranata Komputer Ahli Pertama',
-    kualifikasi: 'S1 Informatika',
+    kualifikasi: ['S1 Informatika'],
     unitPenempatan: 'Direktorat Jenderal Aplikasi Informatika',
     provinsi: 'DKI Jakarta',
     kotaKab: 'Jakarta Pusat',
@@ -287,7 +318,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-19',
     instansi: 'Kementerian Agraria dan Tata Ruang / BPN',
     jabatan: 'Analis Pertanahan Ahli Pertama',
-    kualifikasi: 'S1 Geodesi',
+    kualifikasi: ['S1 Geodesi'],
     unitPenempatan: 'Kantor Pertanahan Kabupaten Sleman',
     provinsi: 'DI Yogyakarta',
     kotaKab: 'Sleman',
@@ -300,7 +331,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-20',
     instansi: 'Kementerian Agama',
     jabatan: 'Penghulu Ahli Pertama',
-    kualifikasi: 'S1 Hukum Islam',
+    kualifikasi: ['S1 Hukum Islam'],
     unitPenempatan: 'Kantor Urusan Agama Kecamatan Kebayoran Baru',
     provinsi: 'DKI Jakarta',
     kotaKab: 'Jakarta Selatan',
@@ -313,7 +344,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-21',
     instansi: 'Kementerian Agama',
     jabatan: 'Penyuluh Agama Ahli Pertama',
-    kualifikasi: 'S1 Komunikasi',
+    kualifikasi: ['S1 Komunikasi'],
     unitPenempatan: 'Kantor Kementerian Agama Kota Denpasar',
     provinsi: 'Bali',
     kotaKab: 'Denpasar',
@@ -326,7 +357,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-22',
     instansi: 'Kementerian Pekerjaan Umum',
     jabatan: 'Analis Teknik Jalan Ahli Pertama',
-    kualifikasi: 'S1 Teknik Sipil',
+    kualifikasi: ['S1 Teknik Sipil'],
     unitPenempatan: 'Balai Besar Pelaksanaan Jalan Nasional Jawa Bali',
     provinsi: 'Jawa Timur',
     kotaKab: 'Surabaya',
@@ -339,7 +370,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-23',
     instansi: 'Badan Pusat Statistik',
     jabatan: 'Statistisi Ahli Pertama',
-    kualifikasi: 'S1 Statistika',
+    kualifikasi: ['S1 Statistika'],
     unitPenempatan: 'BPS Provinsi Nusa Tenggara Barat',
     provinsi: 'Nusa Tenggara Barat',
     kotaKab: 'Mataram',
@@ -352,7 +383,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-24',
     instansi: 'Pemerintah Provinsi Nusa Tenggara Barat',
     jabatan: 'Analis Kebijakan Ahli Pertama',
-    kualifikasi: 'S1 Administrasi Publik',
+    kualifikasi: ['S1 Administrasi Publik'],
     unitPenempatan: 'Badan Perencanaan Pembangunan Daerah',
     provinsi: 'Nusa Tenggara Barat',
     kotaKab: 'Mataram',
@@ -365,7 +396,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-25',
     instansi: 'Pemerintah Provinsi Nusa Tenggara Barat',
     jabatan: 'Guru Ahli Pertama',
-    kualifikasi: 'S1 Pendidikan Matematika',
+    kualifikasi: ['S1 Pendidikan Matematika'],
     unitPenempatan: 'SMAN 1 Mataram',
     provinsi: 'Nusa Tenggara Barat',
     kotaKab: 'Mataram',
@@ -378,7 +409,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-26',
     instansi: 'Pemerintah Provinsi Nusa Tenggara Barat',
     jabatan: 'Perawat Terampil',
-    kualifikasi: 'D3 Keperawatan',
+    kualifikasi: ['D3 Keperawatan'],
     unitPenempatan: 'RSUD Provinsi NTB',
     provinsi: 'Nusa Tenggara Barat',
     kotaKab: 'Mataram',
@@ -391,7 +422,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-27',
     instansi: 'Pemerintah Kabupaten Lombok Barat',
     jabatan: 'Analis Perencanaan Ahli Pertama',
-    kualifikasi: 'S1 Ekonomi Pembangunan',
+    kualifikasi: ['S1 Ekonomi Pembangunan'],
     unitPenempatan: 'Badan Perencanaan Pembangunan Daerah',
     provinsi: 'Nusa Tenggara Barat',
     kotaKab: 'Gerung',
@@ -404,7 +435,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-28',
     instansi: 'Pemerintah Provinsi Jawa Barat',
     jabatan: 'Analis Kebijakan Ahli Pertama',
-    kualifikasi: 'S1 Ilmu Pemerintahan',
+    kualifikasi: ['S1 Ilmu Pemerintahan'],
     unitPenempatan: 'Biro Organisasi Sekretariat Daerah',
     provinsi: 'Jawa Barat',
     kotaKab: 'Bandung',
@@ -417,7 +448,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-29',
     instansi: 'Pemerintah Provinsi Jawa Barat',
     jabatan: 'Guru Ahli Pertama',
-    kualifikasi: 'S1 Pendidikan Bahasa Indonesia',
+    kualifikasi: ['S1 Pendidikan Bahasa Indonesia'],
     unitPenempatan: 'SMAN 3 Bandung',
     provinsi: 'Jawa Barat',
     kotaKab: 'Bandung',
@@ -430,7 +461,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-30',
     instansi: 'Pemerintah Provinsi Jawa Timur',
     jabatan: 'Dokter Ahli Pertama',
-    kualifikasi: 'Profesi Dokter',
+    kualifikasi: ['Profesi Dokter'],
     unitPenempatan: 'RSUD Dr. Soetomo',
     provinsi: 'Jawa Timur',
     kotaKab: 'Surabaya',
@@ -443,7 +474,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-31',
     instansi: 'Pemerintah Provinsi DKI Jakarta',
     jabatan: 'Analis Kebijakan Ahli Pertama',
-    kualifikasi: 'S1 Administrasi Negara',
+    kualifikasi: ['S1 Administrasi Negara'],
     unitPenempatan: 'Badan Kepegawaian Daerah',
     provinsi: 'DKI Jakarta',
     kotaKab: 'Jakarta Pusat',
@@ -456,7 +487,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-32',
     instansi: 'Pemerintah Provinsi Sulawesi Selatan',
     jabatan: 'Perawat Terampil',
-    kualifikasi: 'D3 Keperawatan',
+    kualifikasi: ['D3 Keperawatan'],
     unitPenempatan: 'RSUD Labuang Baji',
     provinsi: 'Sulawesi Selatan',
     kotaKab: 'Makassar',
@@ -469,7 +500,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-33',
     instansi: 'Pemerintah Kota Yogyakarta',
     jabatan: 'Pranata Komputer Ahli Pertama',
-    kualifikasi: 'S1 Informatika',
+    kualifikasi: ['S1 Informatika'],
     unitPenempatan: 'Dinas Komunikasi Informatika dan Persandian',
     provinsi: 'DI Yogyakarta',
     kotaKab: 'Yogyakarta',
@@ -482,7 +513,7 @@ export const FORMASI_CONTOH: Formasi[] = [
     id: 'contoh-34',
     instansi: 'Pemerintah Provinsi Sumatera Utara',
     jabatan: 'Analis Anggaran Ahli Pertama',
-    kualifikasi: 'S1 Akuntansi',
+    kualifikasi: ['S1 Akuntansi'],
     unitPenempatan: 'Badan Pengelolaan Keuangan dan Aset Daerah',
     provinsi: 'Sumatera Utara',
     kotaKab: 'Medan',

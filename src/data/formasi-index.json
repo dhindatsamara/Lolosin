@@ -1,0 +1,38 @@
+{
+ "versi": 1,
+ "dihasilkanPada": "2026-12-01T02:44:23.670Z",
+ "totalBaris": 20200,
+ "totalKuota": 129311,
+ "instansi": [
+  "Badan Gizi Nasional",
+  "Badan Intelijen Negara",
+  "Badan Pemeriksa Keuangan",
+  "Badan Pengawasan Keuangan dan Pembangunan",
+  "Badan Pusat Statistik",
+  "Badan Siber dan Sandi Negara",
+  "Kejaksaan Republik Indonesia",
+  "Kementerian Agama",
+  "Kementerian Hak Asasi Manusia",
+  "Kementerian Hukum",
+  "Kementerian Imigrasi dan Pemasyarakatan",
+  "Kementerian Kehutanan",
+  "Kementerian Kelautan dan Perikanan",
+  "Kementerian Kependudukan Dan Pembangunan Keluarga/Badan Kependudukan Dan Keluarga Berencana Nasional",
+  "Kementerian Kesehatan",
+  "Kementerian Keuangan",
+  "Kementerian Koperasi",
+  "Kementerian Luar Negeri",
+  "Kementerian Pertanian",
+  "Kepolisian Negara",
+  "Mahkamah Agung RI"
+ ],
+ "berkas": [
+  "formasi-2026-01.json",
+  "formasi-2026-02.json",
+  "formasi-2026-03.json",
+  "formasi-2026-04.json",
+  "formasi-2026-05.json",
+  "formasi-2026-06.json",
+  "formasi-2026-07.json"
+ ]
+}
