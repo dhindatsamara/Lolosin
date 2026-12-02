@@ -27,6 +27,7 @@ import {
   muatFormasi,
   type Formasi,
 } from '../data/formasi'
+import { JALUR_PROVINSI, PETA_VIEW_BOX } from '../data/peta-provinsi'
 
 const SEMUA = 'semua'
 
@@ -323,65 +324,19 @@ function bacaProfilTersimpan(): ProfilFilterFormasi | null {
   }
 }
 
-/** Susunan petak peta provinsi (v2.16): choropleth petak orisinal,
- * satu petak per provinsi, diposisikan kurang lebih mengikuti letak
- * geografisnya dari barat ke timur. Nama provinsi persis seperti
- * yang dipakai data aplikasi (lihat kamus provinsi di
- * scripts/fetch-formasi.mjs); baris berprovinsi di luar daftar ini
- * (mis. "Lainnya") tidak digambar sebagai petak. */
-const PETAK_PROVINSI: {
-  nama: string
-  singkat: string
-  kolom: number
-  baris: number
-}[] = [
-  { nama: 'Aceh', singkat: 'Aceh', kolom: 1, baris: 1 },
-  { nama: 'Sumatera Utara', singkat: 'Sumut', kolom: 2, baris: 1 },
-  { nama: 'Kalimantan Utara', singkat: 'Kaltara', kolom: 7, baris: 1 },
-  { nama: 'Maluku Utara', singkat: 'Malut', kolom: 10, baris: 1 },
-  { nama: 'Sumatera Barat', singkat: 'Sumbar', kolom: 1, baris: 2 },
-  { nama: 'Riau', singkat: 'Riau', kolom: 2, baris: 2 },
-  { nama: 'Kepulauan Riau', singkat: 'Kepri', kolom: 3, baris: 2 },
-  { nama: 'Kalimantan Barat', singkat: 'Kalbar', kolom: 5, baris: 2 },
-  { nama: 'Kalimantan Timur', singkat: 'Kaltim', kolom: 7, baris: 2 },
-  { nama: 'Sulawesi Utara', singkat: 'Sulut', kolom: 9, baris: 2 },
-  { nama: 'Papua Barat Daya', singkat: 'PBD', kolom: 11, baris: 2 },
-  { nama: 'Bengkulu', singkat: 'Bengkulu', kolom: 1, baris: 3 },
-  { nama: 'Jambi', singkat: 'Jambi', kolom: 2, baris: 3 },
-  { nama: 'Kalimantan Tengah', singkat: 'Kalteng', kolom: 6, baris: 3 },
-  { nama: 'Gorontalo', singkat: 'Gorontalo', kolom: 8, baris: 3 },
-  { nama: 'Papua Barat', singkat: 'Pabar', kolom: 10, baris: 3 },
-  { nama: 'Papua Tengah', singkat: 'Pateng', kolom: 11, baris: 3 },
-  { nama: 'Sumatera Selatan', singkat: 'Sumsel', kolom: 2, baris: 4 },
-  { nama: 'Kepulauan Bangka Belitung', singkat: 'Babel', kolom: 3, baris: 4 },
-  { nama: 'Kalimantan Selatan', singkat: 'Kalsel', kolom: 6, baris: 4 },
-  { nama: 'Sulawesi Tengah', singkat: 'Sulteng', kolom: 7, baris: 4 },
-  { nama: 'Sulawesi Barat', singkat: 'Sulbar', kolom: 8, baris: 4 },
-  { nama: 'Maluku', singkat: 'Maluku', kolom: 9, baris: 4 },
-  { nama: 'Papua Pegunungan', singkat: 'Papeg', kolom: 10, baris: 4 },
-  { nama: 'Papua', singkat: 'Papua', kolom: 11, baris: 4 },
-  { nama: 'Lampung', singkat: 'Lampung', kolom: 3, baris: 5 },
-  { nama: 'Sulawesi Selatan', singkat: 'Sulsel', kolom: 8, baris: 5 },
-  { nama: 'Sulawesi Tenggara', singkat: 'Sultra', kolom: 9, baris: 5 },
-  { nama: 'Papua Selatan', singkat: 'Pasel', kolom: 11, baris: 5 },
-  { nama: 'Banten', singkat: 'Banten', kolom: 3, baris: 6 },
-  { nama: 'DKI Jakarta', singkat: 'Jakarta', kolom: 4, baris: 6 },
-  { nama: 'Jawa Barat', singkat: 'Jabar', kolom: 5, baris: 6 },
-  { nama: 'Jawa Tengah', singkat: 'Jateng', kolom: 6, baris: 6 },
-  { nama: 'DI Yogyakarta', singkat: 'DIY', kolom: 7, baris: 6 },
-  { nama: 'Jawa Timur', singkat: 'Jatim', kolom: 8, baris: 6 },
-  { nama: 'Bali', singkat: 'Bali', kolom: 9, baris: 6 },
-  { nama: 'Nusa Tenggara Barat', singkat: 'NTB', kolom: 10, baris: 6 },
-  { nama: 'Nusa Tenggara Timur', singkat: 'NTT', kolom: 11, baris: 6 },
-]
+/** Nama provinsi yang punya bentuk di peta SVG (v2.39, menggantikan
+ * susunan petak v2.16): nama persis seperti yang dipakai data
+ * aplikasi, dari berkas data jalur peta (src/data/peta-provinsi.ts).
+ * Baris berprovinsi di luar daftar ini (mis. "Lainnya") tidak
+ * digambar di peta. */
+const PETA_NAMA = new Set(JALUR_PROVINSI.map((p) => p.nama))
 
-const PETAK_NAMA = new Set(PETAK_PROVINSI.map((p) => p.nama))
-
-/** Tingkat warna petak: 0 = belum ada, 1 = ada, 2 = banyak,
+/** Tingkat warna peta: 0 = belum ada, 1 = ada, 2 = banyak,
  * 3 = paling banyak. Ambangnya kuantil (tersier) dari hitungan
  * provinsi yang sedang tampil, jadi selalu mengikuti data dan
- * filter aktif, bukan angka mati. */
-function tingkatPetak(jumlah: number, positif: number[]): 0 | 1 | 2 | 3 {
+ * filter aktif, bukan angka mati. (Logika sama seperti peta petak
+ * v2.16, dipertahankan apa adanya di v2.39.) */
+function tingkatPeta(jumlah: number, positif: number[]): 0 | 1 | 2 | 3 {
   if (jumlah === 0 || positif.length === 0) return 0
   const terkecil = positif[0]
   const terbesar = positif[positif.length - 1]
@@ -393,16 +348,30 @@ function tingkatPetak(jumlah: number, positif: number[]): 0 | 1 | 2 | 3 {
   return 3
 }
 
-/** Kelas warna petak per tingkat: skala hijau Lolosin di atas krem. */
-const KELAS_TINGKAT_PETAK = [
-  'border-line bg-[#EFECE4] text-ink/40 hover:border-line-strong',
-  'border-primary-200 bg-primary-100 text-primary-900 hover:border-primary-300',
-  'border-primary-300 bg-primary-300 text-primary-950 hover:border-primary-400',
-  'border-primary-600 bg-primary-600 text-white hover:bg-primary-700',
+/** Warna isi bentuk provinsi per tingkat: skala hijau Lolosin di
+ * atas krem, sama seperti warna peta petak sebelumnya (tingkat 0
+ * krem #EFECE4, lalu primary-100, primary-300, primary-600). */
+const WARNA_TINGKAT_PETA = [
+  '#EFECE4',
+  '#D8EBE2',
+  '#84BCA6',
+  '#0E5C43',
 ] as const
 
 /** Label legenda per tingkat, dari paling ramai ke kosong. */
-const LABEL_TINGKAT_PETAK = ['Belum ada', 'Ada', 'Banyak', 'Paling banyak'] as const
+const LABEL_TINGKAT_PETA = ['Belum ada', 'Ada', 'Banyak', 'Paling banyak'] as const
+
+/** Warna teks label nama provinsi di peta (v2.40), mengikuti
+ * teks peta petak v2.16: tingkat 0 tinta di atas krem (dipakai
+ * dengan opacity 0,4 seperti text-ink/40 di petak), tingkat 1
+ * primary-900, tingkat 2 primary-950, tingkat 3 putih di atas
+ * hijau gelap. */
+const WARNA_TEKS_LABEL_PETA = [
+  '#1B1E1C',
+  '#072E22',
+  '#041F17',
+  '#FFFFFF',
+] as const
 
 /** Teks sel gaji. Penghasilan tidak selalu diumumkan instansi; bila
  * kosong tampilkan arahan ke pengumuman, jangan angka karangan. */
@@ -1195,25 +1164,37 @@ function PanelMultiPilih({
 /* semantiknya PILIHAN TUNGGAL: memilih satu opsi langsung           */
 /* menerapkannya, menggantikan pilihan sebelumnya, lalu menutup      */
 /* panel. Dipakai filter gaji minimal (ambang batas).                */
+/* v2.38 (2 Des 2026): komponen digenerikkan ke nilai string |       */
+/* number (prop nilaiReset + labelGrup) supaya filter instansi       */
+/* (nilai string) memakai panel yang sama, menggantikan <select>     */
+/* bawaan yang tidak bisa dicari. Perilaku gaji tidak berubah:       */
+/* nilaiReset 0 dan labelGrup "Pilihan ambang gaji".                 */
 /* ------------------------------------------------------------------ */
 
-interface OpsiSatu {
-  nilai: number
+interface OpsiSatu<T extends string | number> {
+  nilai: T
   label: string
 }
 
-function PanelPilihSatu({
+function PanelPilihSatu<T extends string | number>({
   id,
   opsi,
   terpilih,
   onUbah,
   placeholderCari,
+  nilaiReset,
+  labelGrup,
 }: {
   id: string
-  opsi: readonly OpsiSatu[]
-  terpilih: number
-  onUbah: (nilai: number) => void
+  opsi: readonly OpsiSatu<T>[]
+  terpilih: T
+  onUbah: (nilai: T) => void
   placeholderCari: string
+  /** Nilai yang diterapkan tombol "Bersihkan pilihan": 0 untuk
+   * gaji (semua gaji), SEMUA untuk instansi (semua instansi). */
+  nilaiReset: T
+  /** Label grup radio untuk pembaca layar. */
+  labelGrup: string
 }) {
   const [buka, setBuka] = useState(false)
   const [kata, setKata] = useState('')
@@ -1249,7 +1230,7 @@ function PanelPilihSatu({
   const ringkasan =
     opsi.find((o) => o.nilai === terpilih)?.label ?? opsi[0].label
 
-  function pilih(nilai: number) {
+  function pilih(nilai: T) {
     onUbah(nilai)
     tutupPanel()
   }
@@ -1283,7 +1264,7 @@ function PanelPilihSatu({
           <div
             className="mt-1 max-h-56 overflow-y-auto"
             role="radiogroup"
-            aria-label="Pilihan ambang gaji"
+            aria-label={labelGrup}
           >
             {tampil.map((o) => (
               <label
@@ -1310,8 +1291,8 @@ function PanelPilihSatu({
           <div className="mt-1 flex gap-2 border-t border-line pt-2">
             <button
               type="button"
-              disabled={terpilih === 0}
-              onClick={() => pilih(0)}
+              disabled={terpilih === nilaiReset}
+              onClick={() => pilih(nilaiReset)}
               className="min-h-[48px] flex-1 rounded-xl border border-line px-3 py-2 text-sm font-extrabold text-ink/70 disabled:cursor-not-allowed disabled:text-ink/40"
             >
               Bersihkan pilihan
@@ -1457,8 +1438,12 @@ export function FormasiPage() {
     'bawaan' | 'kuota' | 'rasio' | 'gaji'
   >('bawaan')
   const [halaman, setHalaman] = useState(1)
-  /** Tampilan hasil (v2.16): daftar kartu atau peta petak provinsi. */
+  /** Tampilan hasil (v2.16): daftar kartu atau peta provinsi. */
   const [tampilan, setTampilan] = useState<'daftar' | 'peta'>('daftar')
+  /** Provinsi yang sedang disorot di peta (arahan kursor atau
+   * fokus papan ketik), untuk baris keterangan di bawah peta
+   * (v2.39). */
+  const [provinsiSorot, setProvinsiSorot] = useState<string | null>(null)
 
   /** Profil filter tersimpan (v2.18), dibaca sekali dari
    * localStorage. Tidak pernah diterapkan otomatis. */
@@ -1611,7 +1596,8 @@ export function FormasiPage() {
   /** Baris yang lolos semua filter KECUALI wilayah. Dipakai daftar
    * (setelah ditambah filter wilayah) dan peta provinsi: hitungan
    * peta bersifat faceted, jadi mengganti jurusan atau filter lain
-   * langsung mengubah warna petak tanpa wilayah yang sedang dipilih
+   * langsung mengubah warna provinsi di peta tanpa wilayah yang
+   * sedang dipilih
    * mengunci hitungannya sendiri. */
   const hasilSelainProvinsi = useMemo(() => {
     const kata = cari.trim().toLowerCase()
@@ -1655,14 +1641,14 @@ export function FormasiPage() {
 
   /** Hitungan FORMASI (objek, bukan per alternatif kualifikasi)
    * per provinsi dari baris faceted di atas.
-   * Baris yang provinsinya tidak ada di susunan petak (mis.
+   * Baris yang provinsinya tidak ada di peta (mis.
    * "Lainnya", belum terpetakan) dihitung terpisah sebagai catatan
-   * kaki peta, tidak digambar sebagai petak. */
+   * kaki peta, tidak digambar di peta. */
   const hitunganProvinsi = useMemo(() => {
     const perProvinsi = new Map<string, number>()
     let lainnya = 0
     for (const f of hasilSelainProvinsi) {
-      if (PETAK_NAMA.has(f.provinsi)) {
+      if (PETA_NAMA.has(f.provinsi)) {
         perProvinsi.set(f.provinsi, (perProvinsi.get(f.provinsi) ?? 0) + 1)
       } else {
         lainnya += 1
@@ -1729,27 +1715,64 @@ export function FormasiPage() {
       ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  /** Klik petak peta (v2.16, disesuaikan multi-pilih v2.26):
+  /** Klik provinsi di peta (asal v2.16, bentuk SVG sejak v2.39,
+   * disesuaikan multi-pilih v2.26):
    * pilihan wilayah diatur menjadi tepat provinsi itu saja (ganti,
    * bukan tambah) supaya maksud "lihat daftar provinsi ini" tetap
    * jelas, lalu kembali ke tampilan daftar supaya hasilnya bisa
    * dibaca. Provinsi lain bisa ditambah lagi lewat panel wilayah. */
   function pilihProvinsiDariPeta(nama: string) {
     setProvinsiPilihan([nama])
+    setProvinsiSorot(null)
     setTampilan('daftar')
     document
       .getElementById('formasi-hasil')
       ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  /** Hitungan positif terurut untuk ambang warna petak. */
-  const positifPetak = useMemo(
+  /** Hitungan positif terurut untuk ambang warna peta. */
+  const positifPeta = useMemo(
     () =>
       [...hitunganProvinsi.perProvinsi.values()]
         .filter((n) => n > 0)
         .sort((a, b) => a - b),
     [hitunganProvinsi],
   )
+
+  /** Urutan gambar peta: provinsi terpilih digambar paling akhir
+   * supaya garis tepi tegasnya tidak tertutup bentuk tetangga. */
+  const jalurPetaTerurut = useMemo(
+    () =>
+      [...JALUR_PROVINSI].sort(
+        (a, b) =>
+          Number(provinsiPilihan.includes(a.nama)) -
+          Number(provinsiPilihan.includes(b.nama)),
+      ),
+    [provinsiPilihan],
+  )
+
+  /** Baris keterangan tetap di bawah peta (v2.39): provinsi yang
+   * sedang disorot didahulukan; tanpa sorotan, baris menyebut
+   * pilihan aktif dari filter wilayah (bila ada) atau petunjuk
+   * singkat. Jumlah mengikuti hitungan faceted yang sama dengan
+   * warna peta. */
+  const teksKeteranganPeta = useMemo(() => {
+    const formatJumlah = (nama: string) =>
+      (
+        hitunganProvinsi.perProvinsi.get(nama) ?? 0
+      ).toLocaleString('id-ID')
+    if (provinsiSorot && PETA_NAMA.has(provinsiSorot)) {
+      return `${provinsiSorot}, ${formatJumlah(provinsiSorot)} formasi`
+    }
+    if (provinsiPilihan.length === 1) {
+      const nama = provinsiPilihan[0]
+      return `Pilihan aktif: ${nama}, ${formatJumlah(nama)} formasi. Batalkan lewat filter Wilayah atau tombol Reset filter.`
+    }
+    if (provinsiPilihan.length > 1) {
+      return `Pilihan aktif: ${provinsiPilihan.length} provinsi dari filter Wilayah.`
+    }
+    return 'Arahkan kursor atau ketuk provinsi untuk melihat jumlah formasinya.'
+  }, [provinsiSorot, provinsiPilihan, hitunganProvinsi])
 
   return (
     <div className="flex flex-col gap-5">
@@ -1919,23 +1942,34 @@ export function FormasiPage() {
               terpilih={gajiMin}
               onUbah={setGajiMin}
               placeholderCari="Cari ambang gaji"
+              nilaiReset={0}
+              labelGrup="Pilihan ambang gaji"
             />
           </div>
+          {/* Filter instansi (v2.38, 2 Des 2026): <select> bawaan
+              diganti PanelPilihSatu, pola yang sama seperti gaji
+              minimal, supaya daftar instansi yang panjang bisa
+              dicari dari kolom cari panel dan panelnya tidak
+              memenuhi layar seperti daftar bawaan peramban.
+              Nilai SEMUA, daftarInstansi, dan seluruh logika
+              saringannya tidak berubah. */}
           <div>
             <LabelFilter htmlFor="formasi-instansi">Instansi</LabelFilter>
-            <select
+            <PanelPilihSatu
               id="formasi-instansi"
-              value={instansi}
-              onChange={(e) => setInstansi(e.target.value)}
-              className={KELAS_SELECT}
-            >
-              <option value={SEMUA}>Semua instansi</option>
-              {daftarInstansi.map((nama) => (
-                <option key={nama} value={nama}>
-                  {nama}
-                </option>
-              ))}
-            </select>
+              opsi={[
+                { nilai: SEMUA, label: 'Semua instansi' },
+                ...daftarInstansi.map((nama) => ({
+                  nilai: nama,
+                  label: nama,
+                })),
+              ]}
+              terpilih={instansi}
+              onUbah={setInstansi}
+              placeholderCari="Cari instansi"
+              nilaiReset={SEMUA}
+              labelGrup="Pilihan instansi"
+            />
           </div>
           {/* Filter jenis instansi multi-pilih (v2.26 perluasan). */}
           <div>
@@ -2021,7 +2055,7 @@ export function FormasiPage() {
         </p>
         <div className="flex flex-wrap items-center gap-3">
           {/* Toggle tampilan hasil (v2.16): daftar kartu atau peta
-              petak provinsi. Perilaku daftar tidak berubah. */}
+              provinsi. Perilaku daftar tidak berubah. */}
           <div
             role="group"
             aria-label="Tampilan hasil"
@@ -2068,73 +2102,122 @@ export function FormasiPage() {
         tidak sama.
       </p>
 
-      {/* Peta petak provinsi (v2.16): hitungan faceted dari filter
-          aktif selain wilayah. Klik petak memfilter daftar. */}
+      {/* Peta provinsi SVG (v2.39, menggantikan peta petak v2.16):
+          hitungan faceted dari filter aktif selain wilayah. Klik
+          provinsi memfilter daftar, sama seperti petak dulu. */}
       {tampilan === 'peta' ? (
         <Card className="p-4 sm:p-5">
           <p className="text-sm leading-relaxed font-medium text-ink/70">
-            Setiap petak adalah satu provinsi; angkanya jumlah formasi
-            yang cocok dengan filtermu saat ini (kecuali filter
-            wilayah). Klik petak untuk melihat daftar formasi di
-            provinsi itu.
+            Setiap provinsi di peta ini diwarnai menurut jumlah
+            formasi yang cocok dengan filtermu saat ini (kecuali
+            filter wilayah). Klik provinsi untuk melihat daftar
+            formasi di provinsi itu.
           </p>
-          <div className="mt-4 overflow-x-auto pb-1">
-            <div
-              className="grid min-w-[660px] gap-1.5"
-              style={{
-                gridTemplateColumns: 'repeat(11, minmax(0, 1fr))',
-              }}
-              aria-label="Peta formasi per provinsi"
-            >
-              {PETAK_PROVINSI.map((p) => {
-                const jumlah = hitunganProvinsi.perProvinsi.get(p.nama) ?? 0
-                const tingkat = tingkatPetak(jumlah, positifPetak)
-                return (
-                  <button
-                    key={p.nama}
-                    type="button"
-                    onClick={() => pilihProvinsiDariPeta(p.nama)}
-                    aria-pressed={provinsiPilihan.includes(p.nama)}
-                    aria-label={`${p.nama}: ${jumlah} formasi. Klik untuk memfilter provinsi ini.`}
-                    title={`${p.nama}: ${jumlah} formasi`}
-                    style={{
-                      gridColumnStart: p.kolom,
-                      gridRowStart: p.baris,
-                    }}
-                    className={`flex min-h-[52px] flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${KELAS_TINGKAT_PETAK[tingkat]} ${
-                      provinsiPilihan.includes(p.nama)
-                        ? 'ring-2 ring-primary-600 ring-offset-2 ring-offset-paper'
-                        : ''
-                    }`}
-                  >
-                    <span className="text-[11px] leading-tight font-extrabold">
-                      {p.singkat}
-                    </span>
-                    <span className="text-sm leading-tight font-extrabold">
-                      {jumlah.toLocaleString('id-ID')}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
+          <svg
+            viewBox={PETA_VIEW_BOX}
+            className="mt-4 h-auto w-full"
+            role="group"
+            aria-label="Peta formasi per provinsi"
+          >
+            {jalurPetaTerurut.map((p) => {
+              const jumlah = hitunganProvinsi.perProvinsi.get(p.nama) ?? 0
+              const tingkat = tingkatPeta(jumlah, positifPeta)
+              const terpilih = provinsiPilihan.includes(p.nama)
+              const tersorot = provinsiSorot === p.nama
+              return (
+                <path
+                  key={p.nama}
+                  d={p.jalur}
+                  data-provinsi={p.nama}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={terpilih}
+                  aria-label={`${p.nama}: ${jumlah} formasi. Klik untuk memfilter provinsi ini.`}
+                  fill={WARNA_TINGKAT_PETA[tingkat]}
+                  stroke={
+                    terpilih ? '#072E22' : tersorot ? '#0B4A36' : '#FAF7F2'
+                  }
+                  strokeWidth={terpilih ? 2.5 : tersorot ? 1.8 : 0.8}
+                  strokeLinejoin="round"
+                  className="cursor-pointer"
+                  onClick={() => pilihProvinsiDariPeta(p.nama)}
+                  onMouseEnter={() => setProvinsiSorot(p.nama)}
+                  onMouseLeave={() => setProvinsiSorot(null)}
+                  onFocus={() => setProvinsiSorot(p.nama)}
+                  onBlur={() => setProvinsiSorot(null)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      pilihProvinsiDariPeta(p.nama)
+                    }
+                  }}
+                >
+                  <title>{`${p.nama}: ${jumlah} formasi`}</title>
+                </path>
+              )
+            })}
+            {/* Label nama provinsi (v2.40, arahan Dhinda: tanpa
+                label orang bingung provinsi yang mana, apalagi
+                di HP tidak ada arahan kursor). Nama singkat sama
+                seperti label peta petak v2.16, di titik label
+                dari berkas data peta. Teks tidak menangkap klik
+                (pointerEvents none) supaya klik tetap mengenai
+                bentuk di bawahnya. Lingkupan tipis sewarna isian
+                provinsi (paintOrder stroke) menjaga label tetap
+                terbaca saat meluber keluar dari bentuk provinsi
+                kecil. Lapisan ini digambar paling akhir, di atas
+                semua bentuk termasuk yang terpilih. */}
+            {JALUR_PROVINSI.map((p) => {
+              const jumlah = hitunganProvinsi.perProvinsi.get(p.nama) ?? 0
+              const tingkat = tingkatPeta(jumlah, positifPeta)
+              return (
+                <text
+                  key={p.nama}
+                  data-label-provinsi={p.nama}
+                  x={p.labelX}
+                  y={p.labelY}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize={p.labelUkuran}
+                  fontWeight={700}
+                  fill={WARNA_TEKS_LABEL_PETA[tingkat]}
+                  fillOpacity={tingkat === 0 ? 0.4 : 1}
+                  stroke={WARNA_TINGKAT_PETA[tingkat]}
+                  strokeWidth={p.labelUkuran * 0.22}
+                  strokeLinejoin="round"
+                  paintOrder="stroke"
+                  style={{ pointerEvents: 'none' }}
+                  aria-hidden="true"
+                >
+                  {p.singkat}
+                </text>
+              )
+            })}
+          </svg>
+          <p
+            aria-live="polite"
+            className="mt-3 min-h-6 text-base font-bold text-ink"
+          >
+            {teksKeteranganPeta}
+          </p>
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-bold text-ink/60">
             <span>Legenda:</span>
             {[3, 2, 1, 0].map((t) => (
               <span key={t} className="inline-flex items-center gap-1.5">
                 <span
                   aria-hidden="true"
-                  className={`h-3.5 w-3.5 rounded border ${KELAS_TINGKAT_PETAK[t]}`}
+                  className="h-3.5 w-3.5 rounded border border-line"
+                  style={{ backgroundColor: WARNA_TINGKAT_PETA[t] }}
                 />
-                {LABEL_TINGKAT_PETAK[t]}
+                {LABEL_TINGKAT_PETA[t]}
               </span>
             ))}
           </div>
           {hitunganProvinsi.lainnya > 0 && (
             <p className="mt-3 text-xs leading-relaxed text-ink/50">
               {hitunganProvinsi.lainnya.toLocaleString('id-ID')} formasi
-              belum terpetakan provinsinya, jadi belum tampil sebagai
-              petak di peta ini.
+              belum terpetakan provinsinya, jadi belum tampil di peta
+              ini.
             </p>
           )}
         </Card>
