@@ -110,7 +110,7 @@ export function MateriDetailPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <StickyBackButton to="/belajar" />
+      <StickyBackButton to={`/belajar?subtes=${view.materi.toLowerCase()}`} />
 
       <header className="relative">
         <MateriWatermark

@@ -19,6 +19,15 @@
  * disiarkan lewat broadcast, supaya leaderboard host ikut berubah.
  * Polling ringan tiap 4 detik jadi cadangan bila Realtime tidak
  * tersambung.
+ *
+ * Anti-refresh (v2.45, Paket D audit refresh item 4): kode sesi +
+ * peran + peta jawaban disimpan sebagai draf di sessionStorage
+ * (lib/session-draft.ts). Saat mount, bila ada draf milik pemain
+ * ini, sesi dimuat lagi dan joinGameSession (idempoten, mengembalikan
+ * baris pemain lama) dipanggil, lalu fase dipulihkan dari status
+ * sesi dan posisi arena dari answered_count server. Jawaban lama
+ * dari draf terkunci: tidak dijawab ulang dan tidak menaikkan
+ * progres lagi.
  */
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -39,6 +48,12 @@ import {
   type GameSessionRow,
   type SessionChannel,
 } from '../lib/session'
+import {
+  clearSessionDraft,
+  loadActiveSessionCode,
+  loadSessionDraft,
+  saveSessionDraft,
+} from '../lib/session-draft'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { markSeen, recordActivity } from '../lib/store'
 import { Badge } from '../components/ui/Badge'
@@ -91,6 +106,7 @@ export function SessionJoinPage() {
 
   const channelRef = useRef<SessionChannel | null>(null)
   const finishedRef = useRef(false)
+  const restoredRef = useRef(false)
 
   const userId = user?.id ?? null
 
@@ -106,6 +122,10 @@ export function SessionJoinPage() {
     }
   }, [userId])
 
+  /* Masuk lagi otomatis sesudah refresh (v2.45): bila ada draf
+     sesi milik pemain ini, muat sesi itu dan gabung ulang lewat
+     joinGameSession yang idempoten, lalu pulihkan fase dari status
+     sesi. Tanpa draf, tampilkan form isi kode seperti sebelumnya. */
   useEffect(() => {
     if (authLoading) return
     if (!configured || !userId) {
@@ -117,8 +137,124 @@ export function SessionJoinPage() {
       )
       return
     }
-    setPhase('form')
-  }, [authLoading, configured, userId])
+    if (restoredRef.current) return
+    restoredRef.current = true
+    let cancelled = false
+    void (async () => {
+      const code = loadActiveSessionCode(userId)
+      const draft = code ? loadSessionDraft(code, userId) : null
+      if (!code || !draft || draft.role !== 'player') {
+        if (!cancelled) setPhase('form')
+        return
+      }
+      const found = await getGameSessionByCode(code)
+      if (cancelled) return
+      if (!found.ok || !found.data) {
+        clearSessionDraft(code, userId)
+        setMessage(
+          'Sesi yang tadi kamu ikuti sudah tidak ada atau sudah dibatalkan. Gabung pakai kode sesi yang baru ya.',
+        )
+        setPhase('form')
+        return
+      }
+      const row = found.data
+      if (row.status === 'finished') {
+        /* joinGameSession menolak sesi selesai, jadi baris pemain
+           dibaca langsung: pemain lama masuk ke tampilan hasil,
+           orang yang tidak ikut sesi ini kembali ke form. */
+        const rows = await listGamePlayers(row.id)
+        if (cancelled) return
+        const mine = rows.find((r) => r.user_id === userId)
+        if (!mine) {
+          clearSessionDraft(code, userId)
+          setMessage(
+            'Sesi yang tadi kamu ikuti sudah selesai dan kamu tidak tercatat di dalamnya. Gabung pakai kode sesi yang baru ya.',
+          )
+          setPhase('form')
+          return
+        }
+        setPlayers(rows)
+        setQuestions(resolveGameQuestions(row.question_ids))
+        enterSession(row, mine, draft.answers)
+        return
+      }
+      const profile = await getMyProfile()
+      if (cancelled) return
+      const joined = await joinGameSession(
+        row,
+        userId,
+        profile?.username || 'Pejuang',
+      )
+      if (cancelled) return
+      if (!joined.ok || !joined.data) {
+        clearSessionDraft(code, userId)
+        setMessage(joined.error ?? 'Gagal gabung sesi, coba lagi ya.')
+        setPhase('form')
+        return
+      }
+      enterSession(row, joined.data, draft.answers)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [authLoading, configured, userId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* Masuk ke sesi yang sudah ketemu baris pemainnya: fase mengikuti
+     status sesi, posisi arena mengikuti answered_count server, dan
+     jawaban lama dipulihkan dari draf (terkunci, tidak dijawab
+     ulang). Dipakai jalur masuk lagi otomatis dan gabung manual. */
+  function enterSession(
+    row: GameSessionRow,
+    playerRow: GamePlayerRow,
+    draftAnswers: Record<string, Opsi>,
+  ) {
+    setSession(row)
+    setMe(playerRow)
+    setAnswers(draftAnswers)
+    setSelected(null)
+    setMessage(null)
+    if (row.status === 'finished') {
+      setQuestions(resolveGameQuestions(row.question_ids))
+      setPhase('finished')
+      return
+    }
+    if (row.status === 'active') {
+      setQuestions(resolveGameQuestions(row.question_ids))
+      const totalSoal = row.question_ids.length
+      if (playerRow.answered_count >= totalSoal) {
+        finishedRef.current = true
+        setIndex(Math.max(0, totalSoal - 1))
+        setPhase('done')
+      } else {
+        setIndex(playerRow.answered_count)
+        setPhase('arena')
+      }
+      return
+    }
+    setPhase('waiting')
+  }
+
+  /* Tulis draf sesi pemain ini (kode + peran + peta jawaban). */
+  function persistDraft(
+    code: string,
+    draftAnswers: Record<string, Opsi>,
+  ) {
+    if (!userId) return
+    saveSessionDraft({
+      version: 1,
+      code,
+      userId,
+      role: 'player',
+      answers: draftAnswers,
+    })
+  }
+
+  /* Bersihkan draf sesi ini (keluar eksplisit / ganti sesi). */
+  function clearMyDraft(code?: string) {
+    if (!userId) return
+    const target = code ?? session?.code ?? loadActiveSessionCode(userId)
+    if (target) clearSessionDraft(target, userId)
+  }
 
   async function refreshPlayers(sessionId: string) {
     const rows = await listGamePlayers(sessionId)
@@ -215,27 +351,48 @@ export function SessionJoinPage() {
       setMessage(joined.error ?? 'Gagal gabung sesi, coba lagi ya.')
       return
     }
-    setSession(found.data)
-    setMe(joined.data)
+    /* Gabung sesi lain membersihkan draf sesi sebelumnya; gabung
+       sesi yang sama memakai lagi jawaban dari drafnya (v2.45). */
+    const previousCode = loadActiveSessionCode(userId)
+    if (previousCode && previousCode.toUpperCase() !== clean) {
+      clearSessionDraft(previousCode, userId)
+    }
+    const existingDraft = loadSessionDraft(clean, userId)
+    const draftAnswers =
+      existingDraft && existingDraft.role === 'player'
+        ? existingDraft.answers
+        : {}
+    persistDraft(clean, draftAnswers)
+    finishedRef.current = false
+    enterSession(found.data, joined.data, draftAnswers)
     channelRef.current?.send('player-joined', {
       userId,
       displayName: joined.data.display_name,
     })
-    if (found.data.status === 'active') {
-      setQuestions(resolveGameQuestions(found.data.question_ids))
-      setPhase('arena')
-    } else if (found.data.status === 'finished') {
-      setPhase('finished')
-    } else {
-      setPhase('waiting')
-    }
   }
 
   async function handleLeave() {
     if (!session || !userId) return
     channelRef.current?.send('player-left', { userId })
+    clearMyDraft(session.code)
     await leaveGameSession(session.id, userId)
     navigate('/main')
+  }
+
+  /* Selesai dan memilih ikut sesi lain: draf sesi lama dibersihkan
+     dan tampilan kembali ke form isi kode (v2.45). */
+  function handleJoinAnother() {
+    clearMyDraft()
+    setSession(null)
+    setMe(null)
+    setPlayers([])
+    setQuestions([])
+    setAnswers({})
+    setIndex(0)
+    setSelected(null)
+    setMessage(null)
+    finishedRef.current = false
+    setPhase('form')
   }
 
   async function handleAnswer() {
@@ -243,11 +400,15 @@ export function SessionJoinPage() {
     const question = questions[index]
     if (!question) return
     const correct = selected === question.kunci
+    /* Soal yang sudah tercatat di draf terkunci (v2.45): progres
+       server tidak dinaikkan lagi untuk soal yang sama. */
+    const alreadyCounted = question.id in answers
     setBusy(true)
     const result = await updatePlayerProgress(
       session.id,
       userId,
       correct,
+      { alreadyCounted },
     )
     setBusy(false)
     if (!result.ok || !result.data) {
@@ -255,7 +416,9 @@ export function SessionJoinPage() {
       return
     }
     setMe(result.data)
-    setAnswers((prev) => ({ ...prev, [question.id]: selected }))
+    const nextAnswers = { ...answers, [question.id]: selected }
+    setAnswers(nextAnswers)
+    persistDraft(session.code, nextAnswers)
     channelRef.current?.send('player-answered', {
       userId,
       displayName: result.data.display_name,
@@ -625,10 +788,10 @@ export function SessionJoinPage() {
         )}
 
         <div className="flex flex-col gap-2">
-          <Button size="lg" fullWidth onClick={() => navigate('/main/sesi')}>
+          <Button size="lg" fullWidth onClick={handleJoinAnother}>
             Ikut sesi lain
           </Button>
-          <Link to="/main" className="block">
+          <Link to="/main" className="block" onClick={() => clearMyDraft()}>
             <Button size="lg" variant="outline" fullWidth>
               Ke Hub Game
             </Button>

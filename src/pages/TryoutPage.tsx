@@ -32,6 +32,13 @@ import {
 } from '../lib/quiz'
 import { useAuthUser } from '../lib/auth'
 import { getAdminStatus } from '../lib/admin'
+import {
+  clearTryoutDraft,
+  loadTryoutDraft,
+  questionsFromDraft,
+  saveTryoutDraft,
+  tryoutUserKey,
+} from '../lib/tryout-draft'
 import { buildAttempt, reconstructAttempt } from '../lib/attempts'
 import {
   getStore,
@@ -338,7 +345,7 @@ export function TryoutPage() {
   // yang ada di riwayat, ambil peringkat user sekali lalu simpan
   // di state (key = ISO awal jendela event). Tamu / Supabase belum
   // aktif = tidak ada peringkat (riwayat Akbar butuh login).
-  const { user } = useAuthUser()
+  const { user, loading: authLoading } = useAuthUser()
   // Status admin (v2.15.13): hanya untuk kartu + guard Simulasi CAT.
   // Pengecekan tampilan saja, sama seperti panel admin: user lain
   // tidak melihat apa pun soal fitur ini.
@@ -429,6 +436,19 @@ export function TryoutPage() {
   const [showPalette, setShowPalette] = useState(true)
   const finishedRef = useRef(false)
 
+  // Draf anti-refresh (v2.43): identitas pemilik draf (id user bila
+  // login, penanda tamu bila tidak), tenggat absolut sesi berjalan,
+  // dan penanda pemulihan yang sudah dicoba per pengguna. State
+  // kedatangan awal disimpan supaya kedatangan dengan startMode
+  // (niat mulai baru dari halaman Akbar / Simulasi CAT) tidak
+  // ditimpa pemulihan draf.
+  const userKey = tryoutUserKey(user?.id)
+  const userKeyRef = useRef(userKey)
+  userKeyRef.current = userKey
+  const deadlineRef = useRef<number | null>(null)
+  const restoredForRef = useRef<string | null>(null)
+  const initialStateRef = useRef(location.state)
+
   // Ref agar auto-submit dari timer selalu memakai jawaban terbaru.
   const answersRef = useRef(answers)
   answersRef.current = answers
@@ -441,6 +461,9 @@ export function TryoutPage() {
     (timedOut: boolean) => {
       if (finishedRef.current) return
       finishedRef.current = true
+      // Sesi berakhir: draf anti-refresh tidak diperlukan lagi.
+      clearTryoutDraft(tryoutModeRef.current, userKeyRef.current)
+      deadlineRef.current = null
       const qs = questionsRef.current
       const ans = answersRef.current
       const sessionMode = tryoutModeRef.current
@@ -515,6 +538,93 @@ export function TryoutPage() {
     }
   }, [mode, secondsLeft, finish])
 
+  // Tulis draf anti-refresh (v2.43): saat sesi mulai (mode berubah
+  // ke running) dan setiap jawaban / keraguan / posisi berubah.
+  // Tenggat absolut ditulis apa adanya, jadi penulisan ulang tidak
+  // pernah memperpanjang waktu sesi.
+  useEffect(() => {
+    if (mode !== 'running') return
+    if (questions.length === 0 || deadlineRef.current === null) return
+    saveTryoutDraft({
+      version: 1,
+      mode: tryoutMode,
+      userKey,
+      questionIds: questions.map((q) => q.id),
+      answers,
+      doubted: [...doubted],
+      currentIndex,
+      rotated,
+      deadlineEpoch: deadlineRef.current,
+      startedAtEpoch:
+        deadlineRef.current - timeLimitSeconds(tryoutMode) * 1000,
+    })
+  }, [
+    mode,
+    tryoutMode,
+    userKey,
+    questions,
+    answers,
+    doubted,
+    currentIndex,
+    rotated,
+  ])
+
+  // Pulihkan draf anti-refresh (v2.43) saat halaman dimuat: sesi
+  // yang terputus karena refresh dilanjutkan LANGSUNG (tanpa layar
+  // tawaran terpisah) dengan soal, jawaban, keraguan, dan posisi
+  // yang sama, dan sisa waktu dihitung dari tenggat absolut.
+  // Pilihan pulih langsung ini mengikuti UX halaman yang sudah
+  // ada: sesi jalan memang tampil penuh begitu mode running, dan
+  // tombol Batalkan tetap tersedia bila user tidak mau lanjut.
+  // Draf yang tenggatnya sudah lewat tidak dihidupkan lagi: sesi
+  // diselesaikan lewat alur finish yang ada (waktu habis).
+  useEffect(() => {
+    if (authLoading) return
+    if (mode !== 'info') return
+    if (restoredForRef.current === userKey) return
+    restoredForRef.current = userKey
+    const arrived = (initialStateRef.current ?? {}) as {
+      startMode?: unknown
+    }
+    if (
+      arrived.startMode === 'full' ||
+      arrived.startMode === 'mini' ||
+      arrived.startMode === 'simulasi'
+    )
+      return
+    for (const m of ['mini', 'full', 'simulasi'] as TryoutMode[]) {
+      const draft = loadTryoutDraft(m, userKey)
+      if (!draft) continue
+      const qs = questionsFromDraft(draft)
+      if (!qs) {
+        // Bank soal berubah, id di draf tidak lengkap: buang draf.
+        clearTryoutDraft(m, userKey)
+        continue
+      }
+      setTryoutMode(m)
+      tryoutModeRef.current = m
+      setQuestions(qs)
+      questionsRef.current = qs
+      setRotated(draft.rotated)
+      setAnswers(draft.answers)
+      answersRef.current = draft.answers
+      setDoubted(new Set(draft.doubted))
+      setCurrentIndex(draft.currentIndex)
+      setShowConfirm(false)
+      setShowPalette(true)
+      finishedRef.current = false
+      deadlineRef.current = draft.deadlineEpoch
+      const sisa = Math.round((draft.deadlineEpoch - Date.now()) / 1000)
+      if (sisa <= 0) {
+        finish(true)
+        return
+      }
+      setSecondsLeft(sisa)
+      setMode('running')
+      return
+    }
+  }, [authLoading, mode, userKey, finish])
+
   function startTryout(sessionMode: TryoutMode) {
     const store = getStore()
     const pick = pickTryoutQuestions(
@@ -535,6 +645,7 @@ export function TryoutPage() {
     setDoubted(new Set())
     setCurrentIndex(0)
     setSecondsLeft(timeLimitSeconds(sessionMode))
+    deadlineRef.current = Date.now() + timeLimitSeconds(sessionMode) * 1000
     setShowConfirm(false)
     setShowPalette(true)
     finishedRef.current = false
@@ -577,6 +688,10 @@ export function TryoutPage() {
   }
 
   function cancelTryout() {
+    // Batal eksplisit dari user: draf anti-refresh ikut dibuang,
+    // sesi tidak akan ditawarkan atau dipulihkan lagi.
+    clearTryoutDraft(tryoutModeRef.current, userKeyRef.current)
+    deadlineRef.current = null
     setMode('info')
     setShowConfirm(false)
   }

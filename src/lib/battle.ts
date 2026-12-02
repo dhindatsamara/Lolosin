@@ -18,10 +18,12 @@
  * yang diundang selagi status masih 'waiting'. Lawan melihat
  * undangan masuk lewat query guest_id = id saya, lalu menerima
  * (status jadi 'active') atau menolak (status jadi 'cancelled').
- * RLS yang sudah ada di migrasi 002 mengizinkan semua langkah ini:
- * SELECT terbuka untuk user login, UPDATE hanya host atau guest
- * battle itu. Gabung pakai kode DIHAPUS (keputusan Dhinda 21 Nov
- * 2026): battle 1v1 hanya lewat undangan username.
+ * RLS mengizinkan semua langkah ini: UPDATE hanya host atau guest
+ * battle itu, dan sejak migrasi 020 (v2.47, audit S4) SELECT juga
+ * hanya untuk host atau guest baris itu (alur undangan tetap jalan
+ * karena guest_id terisi sebelum lawan membaca barisnya). Gabung
+ * pakai kode DIHAPUS (keputusan Dhinda 21 Nov 2026): battle 1v1
+ * hanya lewat undangan username.
  *
  * Semua fungsi di sini tidak pernah melempar error ke pemanggil:
  * kegagalan Supabase dikembalikan sebagai { ok: false, error } dengan
@@ -493,10 +495,11 @@ export async function inviteGuestToBattle(
 
 /**
  * Daftar undangan battle masuk untuk satu user: battle yang guest_id-nya
- * adalah user itu dan statusnya masih 'waiting', terbaru dulu. RLS
- * battle_sessions_select_auth (migrasi 002) mengizinkan user login
- * membaca baris battle apa pun, jadi query ini jalan tanpa policy baru.
- * Tidak pernah melempar: gagal baca mengembalikan daftar kosong.
+ * adalah user itu dan statusnya masih 'waiting', terbaru dulu. Sejak
+ * migrasi 020 (v2.47, audit S4), policy select battle_sessions hanya
+ * mengizinkan host atau guest baris itu; query ini tetap jalan karena
+ * pemanggil memang guest dari setiap baris yang diminta. Tidak pernah
+ * melempar: gagal baca mengembalikan daftar kosong.
  */
 export async function getIncomingInvites(userId: string): Promise<BattleRow[]> {
   if (!isSupabaseConfigured() || !supabase) return []
@@ -560,6 +563,11 @@ export async function acceptBattleInvite(
  * pemain sudah kirim, status battle diubah jadi finished. Waktu yang
  * tersimpan (bukan skor) jadi penanda "sudah kirim", karena skor 0
  * tetap skor yang sah.
+ *
+ * v2.42: update diberi syarat status masih 'active' DAN kolom waktu
+ * milik pemain ini masih kosong. Pengiriman kedua (mis. sesudah
+ * refresh di fase menunggu lawan) ditolak basis data, jadi skor yang
+ * sudah terkirim tidak bisa ditimpa pengerjaan ulang.
  */
 export async function submitBattleResult(
   battleId: string,
@@ -575,6 +583,8 @@ export async function submitBattleResult(
       .from('battle_sessions')
       .update({ [scoreField]: score, [timeField]: timeMs })
       .eq('id', battleId)
+      .eq('status', 'active')
+      .is(timeField, null)
       .select()
       .maybeSingle()
     if (error || !data) {

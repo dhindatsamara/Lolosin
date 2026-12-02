@@ -521,6 +521,16 @@ export interface WeeklyWin {
  * Sengaja TANPA filter premium_until: juara per formasi punya
  * premium_until NULL (hanya badge) dan tetap harus terbaca. Aman
  * saat Supabase belum terkonfigurasi: mengembalikan [].
+ *
+ * v2.47 (migrasi 016, audit K1): kolom code TIDAK lagi dipilih
+ * langsung dari weekly_winners. Akses baca kolom itu sudah dicabut
+ * dari peran klien karena kode hadiah juara global sempat bisa
+ * dibaca publik. Kode milik user sendiri diambil lewat RPC
+ * get_my_winner_code (security definer, hanya mengembalikan baris
+ * auth.uid() sendiri), lalu digabung ke daftar kemenangan
+ * berdasarkan kunci minggu dan scope. Bila RPC gagal atau migrasi
+ * 016 belum jalan, daftar kemenangan tetap tampil, hanya kodenya
+ * kosong (null) sampai migrasi jalan.
  */
 export async function fetchMyWins(): Promise<WeeklyWin[]> {
   if (!isSupabaseConfigured() || !supabase) return []
@@ -534,7 +544,7 @@ export async function fetchMyWins(): Promise<WeeklyWin[]> {
   try {
     const { data, error } = await supabase
       .from('weekly_winners')
-      .select('week_start, scope, rank, total, code, premium_until')
+      .select('week_start, scope, rank, total, premium_until')
       .eq('user_id', user.id)
       .order('week_start', { ascending: false })
     if (error || !data) return []
@@ -543,9 +553,34 @@ export async function fetchMyWins(): Promise<WeeklyWin[]> {
       scope?: unknown
       rank?: unknown
       total?: unknown
-      code?: unknown
       premium_until?: unknown
     }>
+    // Kode hadiah lewat RPC khusus pemilik (migrasi 016). Kegagalan
+    // RPC tidak menggagalkan daftar kemenangan: kode dianggap
+    // kosong, banner hadiah tetap tampil sebagai lencana.
+    const codeByKey = new Map<string, string>()
+    try {
+      const { data: codeRows, error: rpcError } = await supabase.rpc(
+        'get_my_winner_code',
+      )
+      if (!rpcError && Array.isArray(codeRows)) {
+        for (const raw of codeRows as Array<{
+          week_start?: unknown
+          scope?: unknown
+          code?: unknown
+        }>) {
+          if (
+            typeof raw.week_start === 'string' &&
+            typeof raw.scope === 'string' &&
+            typeof raw.code === 'string'
+          ) {
+            codeByKey.set(`${raw.week_start}|${raw.scope}`, raw.code)
+          }
+        }
+      }
+    } catch {
+      // RPC belum tersedia (migrasi 016 belum jalan): lanjut tanpa kode.
+    }
     const wins: WeeklyWin[] = []
     for (const row of rows) {
       if (
@@ -560,7 +595,7 @@ export async function fetchMyWins(): Promise<WeeklyWin[]> {
         scope: row.scope,
         rank: row.rank,
         total: typeof row.total === 'number' ? row.total : 0,
-        code: typeof row.code === 'string' ? row.code : null,
+        code: codeByKey.get(`${row.week_start}|${row.scope}`) ?? null,
         premiumUntil:
           typeof row.premium_until === 'string' ? row.premium_until : null,
       })

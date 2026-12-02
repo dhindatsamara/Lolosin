@@ -266,7 +266,20 @@ export async function createGameSession(
   return failed('Kode sesi bentrok terus, coba lagi ya.')
 }
 
-/** Ambil sesi berdasarkan kode 6 karakter (input user dinormalisasi). */
+/**
+ * Ambil sesi berdasarkan kode 6 karakter (input user dinormalisasi).
+ *
+ * v2.47 (migrasi 020, audit S4): lookup ini lewat RPC
+ * get_session_by_code (security definer), bukan select langsung ke
+ * game_sessions. Policy select game_sessions sekarang hanya untuk
+ * host dan pemain sesi itu, sedangkan pemanggil di sini justru
+ * BELUM jadi peserta (baru memasukkan kode untuk gabung, atau host
+ * yang memulihkan sesinya dari URL). RPC mengembalikan hanya baris
+ * dengan kode persis itu, dengan kolom yang dibutuhkan alur gabung.
+ * Bila RPC belum ada (migrasi 020 belum jalan), jatuh kembali ke
+ * select langsung seperti sebelumnya supaya app tetap jalan selama
+ * masa peralihan; sesudah migrasi jalan, jalur RPC yang dipakai.
+ */
 export async function getGameSessionByCode(
   code: string,
 ): Promise<SessionResult<GameSessionRow>> {
@@ -276,14 +289,27 @@ export async function getGameSessionByCode(
     return failed('Kode sesi itu 6 karakter ya, cek lagi.')
   }
   try {
-    const { data, error } = await supabase
+    const { data, error } = await supabase.rpc('get_session_by_code', {
+      p_code: clean,
+    })
+    if (!error) {
+      const rows = Array.isArray(data) ? data : data ? [data] : []
+      if (rows.length === 0) {
+        return failed('Kode sesi tidak ditemukan, cek lagi ya.')
+      }
+      const session = parseGameSessionRow(rows[0])
+      if (!session) return failed('Sesi gagal dimuat, coba lagi ya.')
+      return { ok: true, data: session }
+    }
+    // RPC belum ada (migrasi 020 belum jalan): select langsung.
+    const { data: legacy, error: legacyError } = await supabase
       .from('game_sessions')
       .select('*')
       .eq('code', clean)
       .maybeSingle()
-    if (error) return failed('Sesi gagal dimuat, coba lagi ya.')
-    if (!data) return failed('Kode sesi tidak ditemukan, cek lagi ya.')
-    const session = parseGameSessionRow(data)
+    if (legacyError) return failed('Sesi gagal dimuat, coba lagi ya.')
+    if (!legacy) return failed('Kode sesi tidak ditemukan, cek lagi ya.')
+    const session = parseGameSessionRow(legacy)
     if (!session) return failed('Sesi gagal dimuat, coba lagi ya.')
     return { ok: true, data: session }
   } catch {
@@ -392,12 +418,29 @@ export async function joinGameSession(
       if (row) return { ok: true, data: row }
     }
 
-    const { count, error: countError } = await client
-      .from('game_players')
-      .select('*', { count: 'exact', head: true })
-      .eq('session_id', session.id)
-    if (countError) return failed('Gagal gabung sesi, coba lagi ya.')
-    if ((count ?? 0) >= session.max_players) {
+    /* v2.47 (migrasi 020, audit S4): jumlah pemain dibaca lewat RPC
+       get_session_player_count, bukan hitungan select langsung.
+       Sesudah policy game_players dipersempit, user yang belum jadi
+       peserta tidak bisa melihat baris pemain lain, jadi hitungan
+       langsung akan selalu 0 dan pemeriksaan sesi penuh tidak
+       pernah jalan. Bila RPC belum ada (migrasi 020 belum jalan),
+       jatuh kembali ke hitungan langsung seperti sebelumnya. */
+    let playerCount: number | null = null
+    const { data: rpcCount, error: rpcCountError } = await client.rpc(
+      'get_session_player_count',
+      { p_session_id: session.id },
+    )
+    if (!rpcCountError && typeof rpcCount === 'number') {
+      playerCount = rpcCount
+    } else {
+      const { count, error: countError } = await client
+        .from('game_players')
+        .select('*', { count: 'exact', head: true })
+        .eq('session_id', session.id)
+      if (countError) return failed('Gagal gabung sesi, coba lagi ya.')
+      playerCount = count ?? 0
+    }
+    if (playerCount >= session.max_players) {
       return failed(
         `Sesi sudah penuh (${session.max_players} pemain), cari sesi lain ya.`,
       )
@@ -463,11 +506,19 @@ export async function listGamePlayers(
  * benar. Dipanggil sekali per soal yang dijawab. Bila update gagal
  * (mis. koneksi putus), halaman menampilkan pesan dan jawaban itu
  * tidak tercatat, pemain bisa mencoba kirim ulang.
+ *
+ * Kunci anti hitung ganda (v2.45): pemanggil yang tahu soal ini
+ * sudah tercatat terjawab (dari draf sesi di session-draft.ts)
+ * mengirim alreadyCounted true, dan fungsi ini mengembalikan baris
+ * saat ini TANPA menaikkan penghitung. Tanpa kunci ini, pemain yang
+ * masuk lagi di tengah arena bisa menjawab ulang soal lama dan
+ * skornya terhitung dua kali.
  */
 export async function updatePlayerProgress(
   sessionId: string,
   userId: string,
   correct: boolean,
+  options?: { alreadyCounted?: boolean },
 ): Promise<SessionResult<GamePlayerRow>> {
   if (!isSupabaseConfigured() || !supabase) return NOT_CONFIGURED
   const client = supabase
@@ -483,6 +534,7 @@ export async function updatePlayerProgress(
     }
     const row = parseGamePlayerRow(current)
     if (!row) return failed('Jawaban gagal terkirim, coba lagi ya.')
+    if (options?.alreadyCounted) return { ok: true, data: row }
     const { data, error } = await client
       .from('game_players')
       .update({

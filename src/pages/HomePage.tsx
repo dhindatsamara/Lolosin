@@ -487,14 +487,14 @@ function DashboardPage() {
           kartu sapaan blok streak menempel ke bawah (mt-auto);
           di PetCard konten terpusat vertikal (lihat PetCard).
           Mobile tetap bertumpuk dengan tinggi alami.
-          Urut ulang khusus mobile (v2.37, temuan Audit Beranda 2):
+          Urut ulang khusus mobile (v2.37, diperbarui v2.46):
           wadah area atas kini membungkus juga Bujuk Osi dan kartu
           "Hari ini". Di mobile (grid satu kolom + order) urutannya
-          jadi kartu sapaan, Bujuk Osi (bila tampil), "Hari ini",
-          baru PetCard, supaya isi harian terpenting tidak lagi
-          mulai di 1.280px. Di desktop (lg, dua kolom) tata letak
-          TIDAK berubah: dua kartu atas berdampingan setinggi sama,
-          Bujuk Osi dan "Hari ini" selebar penuh di bawahnya. */}
+          jadi kartu sapaan, PetCard, Bujuk Osi (bila tampil), baru
+          "Hari ini", supaya Osi tampil langsung di bawah streak
+          sesuai keputusan Dhinda. Di desktop (lg, dua kolom) tata
+          letak TIDAK berubah: dua kartu atas berdampingan setinggi
+          sama, Bujuk Osi dan "Hari ini" selebar penuh di bawahnya. */}
       <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
         <Card className="order-1 flex h-full flex-col p-5 lg:p-6 lg:order-none">
           <p className="text-sm font-semibold text-ink/60">
@@ -533,13 +533,13 @@ function DashboardPage() {
             <BandStreak />
           </div>
         </Card>
-        <PetCard className="order-4 h-full lg:order-none" />
+        <PetCard className="order-2 h-full lg:order-none" />
 
         {/* Bujuk Osi: tampil hanya saat streak putus dan masih bisa
             dibujuk. Ikut di dalam wadah area atas (v2.37) supaya
             di mobile ia tetap menempel sesudah kartu sapaan; di
             desktop ia selebar penuh di bawah dua kartu atas. */}
-        <BujukOsiCard className="order-2 lg:order-none lg:col-span-2" />
+        <BujukOsiCard className="order-3 lg:order-none lg:col-span-2" />
 
       {/* Kartu Hari ini (v2.34): TAB DIBUANG TOTAL atas arahan
           Dhinda. Misi harian + fokus + ulas (isi tab "Misi & fokus"
@@ -550,10 +550,11 @@ function DashboardPage() {
           tetap tampil SATU kali. Sejak v2.37 section ini ikut di
           dalam wadah area atas: di mobile ia tampil SEBELUM
           PetCard (order-3), di desktop selebar penuh di bawah dua
-          kartu atas (lg:col-span-2). */}
+          kartu atas (lg:col-span-2). Sejak v2.46 urutan mobile
+          berubah: section ini tampil SESUDAH PetCard (order-4). */}
       <section
         aria-label="Hari ini"
-        className="order-3 lg:order-none lg:col-span-2"
+        className="order-4 lg:order-none lg:col-span-2"
       >
         <Card className="p-5 lg:p-6">
           <h2 className="font-display text-xl font-extrabold">

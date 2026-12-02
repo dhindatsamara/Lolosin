@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { User } from '@supabase/supabase-js'
 import { Layout } from './components/Layout'
 import { Button } from './components/ui/Button'
@@ -61,6 +61,20 @@ import { TryoutPage } from './pages/TryoutPage'
  * dashboard) mendarat di halaman baru dalam keadaan sudah tergulir,
  * dan judul halaman tertutup header sticky. Ketemu saat QA Fase 3.
  */
+/**
+ * v2.42: rute battle dibungkus komponen ini supaya BattlePage
+ * di-remount paksa setiap kode battle berubah (kunci dari parameter
+ * kode; lobi tanpa kode memakai kunci tetap). Tanpa ini, pindah dari
+ * satu battle ke battle lain tidak me-reset state arena dan sisa
+ * battle lama (jawaban, posisi soal, penanda skor terkirim) bocor ke
+ * battle berikutnya. Reset manual menyeluruh tetap ada di BattlePage
+ * sebagai lapis kedua.
+ */
+function BattleRoute() {
+  const { code } = useParams<{ code?: string }>()
+  return <BattlePage key={code ?? 'lobi'} />
+}
+
 function ScrollToTop() {
   const { pathname } = useLocation()
   useEffect(() => {
@@ -427,8 +441,8 @@ export default function App() {
             <Route path="profil" element={<ProfilPage />} />
             <Route path="premium" element={<PremiumPage />} />
             <Route path="main" element={<MainHubPage />} />
-            <Route path="main/battle" element={<BattlePage />} />
-            <Route path="main/battle/:code" element={<BattlePage />} />
+            <Route path="main/battle" element={<BattleRoute />} />
+            <Route path="main/battle/:code" element={<BattleRoute />} />
             <Route path="main/sesi" element={<SessionJoinPage />} />
             <Route path="main/sesi/host" element={<SessionHostPage />} />
             <Route

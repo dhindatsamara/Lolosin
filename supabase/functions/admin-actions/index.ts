@@ -28,6 +28,9 @@
  *   - create_code { premium_days, max_uses, expires_at?, note? }:
  *     buat kode 10 karakter (alfabet sama seperti
  *     create_redeem_code: tanpa huruf/angka yang mirip).
+ *   - list_winners { limit? }: daftar juara mingguan lengkap
+ *     dengan kode hadiah (v2.47; kolom code tidak lagi bisa dibaca
+ *     peran klien sejak migrasi 016).
  *   - resend_winner_email { winner_id }: reset email_sent_at
  *     juara global itu lalu panggil fungsi kirim-kode-pemenang.
  *   - list_payments { limit? }: klaim pembayaran terbaru dulu,
@@ -99,11 +102,23 @@ function toPositiveInt(value: unknown): number | null {
   return n
 }
 
-/** Generate kode 10 karakter dari alfabet tanpa huruf/angka mirip. */
+/**
+ * Generate kode 10 karakter dari alfabet tanpa huruf/angka mirip.
+ * v2.47 (audit R2): memakai crypto.getRandomValues, bukan
+ * Math.random(), karena kode ini bernilai premium. Byte 248-255
+ * dibuang (248 = 31 x 8, kelipatan terbesar panjang alfabet di
+ * bawah 256) supaya tiap karakter berpeluang sama.
+ */
 function generateCode(): string {
   let code = ''
-  for (let i = 0; i < 10; i++) {
-    code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]
+  while (code.length < 10) {
+    const bytes = new Uint8Array(10)
+    crypto.getRandomValues(bytes)
+    for (const b of bytes) {
+      if (code.length >= 10) break
+      if (b >= 248) continue
+      code += CODE_ALPHABET[b % CODE_ALPHABET.length]
+    }
   }
   return code
 }
@@ -187,6 +202,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return jsonResponse(await listCodes(ctx, body))
       case 'create_code':
         return jsonResponse(await createCode(ctx, body))
+      case 'list_winners':
+        return jsonResponse(await listWinners(ctx, body))
       case 'resend_winner_email':
         return jsonResponse(await resendWinnerEmail(ctx, body))
       case 'list_payments':
@@ -466,6 +483,52 @@ async function createCode(
     throw new Error('gagal membuat kode')
   }
   return { ok: true, code }
+}
+
+/**
+ * Daftar juara mingguan lengkap dengan kode hadiahnya (v2.47).
+ * Sejak migrasi 016, kolom code di weekly_winners tidak bisa lagi
+ * dibaca peran klien, jadi modul Juara di panel admin membaca
+ * daftar ini lewat jalur service role di sini. Username pemilik
+ * tiap baris ikut disertakan supaya client tidak perlu query
+ * profiles terpisah.
+ */
+async function listWinners(
+  ctx: AdminContext,
+  body: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const limitRaw = toPositiveInt(body.limit) ?? 100
+  const limit = Math.min(limitRaw, 100)
+  const { data: winners, error } = await ctx.supabase
+    .from('weekly_winners')
+    .select(
+      'id, week_start, scope, rank, user_id, total, code, email_sent_at, badge_awarded',
+    )
+    .order('week_start', { ascending: false })
+    .order('scope', { ascending: true })
+    .order('rank', { ascending: true })
+    .limit(limit)
+  if (error) {
+    console.error('admin-actions list_winners: gagal baca weekly_winners', error)
+    throw new Error('gagal membaca daftar juara')
+  }
+  const rows = (winners ?? []) as Array<Record<string, unknown>>
+  const userIds = [...new Set(rows.map((r) => r.user_id as string))]
+  const usernameById = new Map<string, string>()
+  if (userIds.length > 0) {
+    const { data: profiles } = await ctx.supabase
+      .from('profiles')
+      .select('id, username')
+      .in('id', userIds)
+    for (const p of (profiles ?? []) as Array<Record<string, unknown>>) {
+      usernameById.set(p.id as string, p.username as string)
+    }
+  }
+  const winnersOut = rows.map((r) => ({
+    ...r,
+    username: usernameById.get(r.user_id as string) ?? null,
+  }))
+  return { ok: true, winners: winnersOut }
 }
 
 /**

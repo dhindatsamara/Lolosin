@@ -44,6 +44,11 @@ import {
   type GameSessionRow,
   type SessionChannel,
 } from '../lib/session'
+import {
+  clearSessionDraft,
+  loadSessionDraft,
+  saveSessionDraft,
+} from '../lib/session-draft'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { markSeen, recordActivity } from '../lib/store'
 import { Badge } from '../components/ui/Badge'
@@ -151,6 +156,12 @@ export function SessionHostPage() {
           return
         }
         setSession(row)
+        /* Pulihkan jawaban main pribadi host dari draf sesi
+           (v2.45, mekanisme yang sama dengan halaman pemain):
+           posisi arena nanti mengikuti answered_count server di
+           efek koreksi fase. */
+        const draft = loadSessionDraft(row.code, userId)
+        if (draft && draft.role === 'host') setAnswers(draft.answers)
         setPhase(
           row.status === 'lobby'
             ? 'lobby'
@@ -219,8 +230,12 @@ export function SessionHostPage() {
     )
     const mine = players.find((row) => row.user_id === userId)
     if (mine && mine.answered_count >= session.question_ids.length) {
+      arenaDoneRef.current = true
       setPhase('done')
     } else {
+      /* Posisi arena dipulihkan dari answered_count server (v2.45),
+         bukan mulai dari soal 1 lagi sesudah refresh. */
+      if (mine) setQIndex(mine.answered_count)
       setPhase('arena')
     }
   }, [phase, session?.id, iPlay]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -273,6 +288,15 @@ export function SessionHostPage() {
       return
     }
     const created = result.data
+    /* Simpan draf sesi host (kode + peran) supaya progres main
+       pribadi host bisa dipulihkan sesudah refresh (v2.45). */
+    saveSessionDraft({
+      version: 1,
+      code: created.code,
+      userId,
+      role: 'host',
+      answers: {},
+    })
     let warning: string | null = null
     if (hostMode === 'playing') {
       /* Catat host sebagai pemain SEKARANG, sebelum kode dibagikan:
@@ -335,6 +359,20 @@ export function SessionHostPage() {
       return
     }
     setMe(joined.data)
+    /* Pastikan draf sesi host ada (dibuat ulang bila tadi sempat
+       dibersihkan saat mundur jadi host saja). */
+    const draft = loadSessionDraft(session.code, userId)
+    saveSessionDraft({
+      version: 1,
+      code: session.code,
+      userId,
+      role: 'host',
+      answers:
+        draft && draft.role === 'host' && joined.data.answered_count > 0
+          ? draft.answers
+          : {},
+    })
+    if (joined.data.answered_count === 0) setAnswers({})
     channelRef.current?.send('player-joined', {
       userId,
       displayName: joined.data.display_name,
@@ -347,6 +385,12 @@ export function SessionHostPage() {
     setBusy(true)
     setMessage(null)
     channelRef.current?.send('player-left', { userId })
+    /* Baris pemain dihapus, jadi progres main pribadi ikut hilang:
+       draf sesi host dibersihkan juga (v2.45). */
+    clearSessionDraft(session.code, userId)
+    setAnswers({})
+    setQIndex(0)
+    arenaDoneRef.current = false
     await leaveGameSession(session.id, userId)
     setMe(null)
     setBusy(false)
@@ -360,15 +404,28 @@ export function SessionHostPage() {
     const question = questions[qIndex]
     if (!question) return
     const correct = selected === question.kunci
+    /* Soal yang sudah tercatat di draf terkunci (v2.45): progres
+       server tidak dinaikkan lagi untuk soal yang sama. */
+    const alreadyCounted = question.id in answers
     setBusy(true)
-    const result = await updatePlayerProgress(session.id, userId, correct)
+    const result = await updatePlayerProgress(session.id, userId, correct, {
+      alreadyCounted,
+    })
     setBusy(false)
     if (!result.ok || !result.data) {
       setMessage(result.error ?? 'Jawaban gagal terkirim, coba lagi ya.')
       return
     }
     setMe(result.data)
-    setAnswers((prev) => ({ ...prev, [question.id]: selected }))
+    const nextAnswers = { ...answers, [question.id]: selected }
+    setAnswers(nextAnswers)
+    saveSessionDraft({
+      version: 1,
+      code: session.code,
+      userId,
+      role: 'host',
+      answers: nextAnswers,
+    })
     channelRef.current?.send('player-answered', {
       userId,
       displayName: result.data.display_name,
@@ -1141,7 +1198,16 @@ export function SessionHostPage() {
         )}
 
         <div className="flex flex-col gap-2">
-          <Button size="lg" fullWidth onClick={() => navigate('/main/sesi/host')}>
+          <Button
+            size="lg"
+            fullWidth
+            onClick={() => {
+              /* Sesi lama selesai dan host pindah ke sesi baru:
+                 draf sesi lama dibersihkan (v2.45). */
+              if (userId && session) clearSessionDraft(session.code, userId)
+              navigate('/main/sesi/host')
+            }}
+          >
             Buat sesi baru
           </Button>
           <Link to="/main" className="block">

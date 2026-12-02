@@ -66,6 +66,87 @@ import {
 
 const POLL_MS = 3000
 
+/* v2.42: masa tenggang deteksi lawan keluar lewat presence. Lawan yang
+   absen dari presence belum tentu keluar beneran (refresh biasa saja
+   memutus soket 1-3 detik), jadi status "keluar" baru menyala bila
+   lawan absen terus-menerus melewati ambang waktu ini. Selama masa
+   tenggang yang tampil hanya teks netral "terputus sebentar". */
+const OPP_LEFT_GRACE_MS = 10000
+
+/* ------------------------------------------------------------------ */
+/* Draf arena di sessionStorage (v2.42)                                */
+/*                                                                     */
+/* Jawaban arena dulu hanya hidup di state React, jadi satu refresh  */
+/* di tengah battle menghapus semua jawaban dan timer mulai dari     */
+/* nol. Draf ini disimpan per battle + per user di sessionStorage    */
+/* (bukan localStorage: draf mati bersama tab dan tidak bocor ke     */
+/* battle lain), ditulis setiap jawaban terkirim, dibaca saat battle */
+/* berstatus active dimuat lagi, dan dihapus saat battle selesai     */
+/* atau dibatalkan. startTimeEpoch absolut supaya waktu total tetap  */
+/* jujur sesudah refresh.                                            */
+/* ------------------------------------------------------------------ */
+
+interface BattleDraft {
+  battleId: string
+  answers: Record<string, Opsi>
+  index: number
+  startTimeEpoch: number
+  submitted: boolean
+}
+
+function battleDraftKey(userId: string, battleId: string): string {
+  return `lolosin:battle-draft:${userId}:${battleId}`
+}
+
+function loadBattleDraft(
+  userId: string,
+  battleId: string,
+): BattleDraft | null {
+  try {
+    const raw = sessionStorage.getItem(battleDraftKey(userId, battleId))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<BattleDraft>
+    if (
+      parsed.battleId !== battleId ||
+      typeof parsed.answers !== 'object' ||
+      parsed.answers === null ||
+      typeof parsed.index !== 'number' ||
+      typeof parsed.startTimeEpoch !== 'number'
+    ) {
+      return null
+    }
+    return {
+      battleId,
+      answers: parsed.answers as Record<string, Opsi>,
+      index: parsed.index,
+      startTimeEpoch: parsed.startTimeEpoch,
+      submitted: parsed.submitted === true,
+    }
+  } catch {
+    return null
+  }
+}
+
+function saveBattleDraft(userId: string, draft: BattleDraft): void {
+  try {
+    sessionStorage.setItem(
+      battleDraftKey(userId, draft.battleId),
+      JSON.stringify(draft),
+    )
+  } catch {
+    // sessionStorage tidak tersedia (mode privat dsb.): arena tetap
+    // jalan, hanya tidak tahan refresh.
+  }
+}
+
+function clearBattleDraft(userId: string, battleId: string): void {
+  try {
+    sessionStorage.removeItem(battleDraftKey(userId, battleId))
+  } catch {
+    // Abaikan: draf basi tidak dipakai karena battleId-nya beda.
+  }
+}
+
 type Phase =
   | 'loading'
   | 'lobby'
@@ -153,13 +234,79 @@ export function BattlePage() {
   const [oppAnswered, setOppAnswered] = useState(0)
   const [oppFinished, setOppFinished] = useState(false)
   const [oppLeft, setOppLeft] = useState(false)
+  /* v2.42: lawan absen dari presence tapi masih dalam masa tenggang:
+     tampilkan teks netral "terputus sebentar", belum "keluar". */
+  const [oppDisconnected, setOppDisconnected] = useState(false)
 
   const startTimeRef = useRef<number | null>(null)
   const channelRef = useRef<GameChannel | null>(null)
   const submittedRef = useRef(false)
   const seenOppRef = useRef(false)
+  /* v2.42: penanda masa tenggang presence: kapan lawan mulai absen. */
+  const oppAbsentSinceRef = useRef<number | null>(null)
+  /* v2.42: id battle yang state arenanya sedang dimuat. Masuk arena
+     battle dengan id BERBEDA wajib reset menyeluruh dulu, supaya sisa
+     battle lama tidak bocor (akar bug rematch item 1 audit). */
+  const arenaBattleIdRef = useRef<string | null>(null)
   const phaseRef = useRef<Phase>(phase)
   phaseRef.current = phase
+
+  /* v2.42: reset arena menyeluruh. Mengosongkan SEMUA sisa satu
+     battle: posisi soal, jawaban, pilihan, timer, progres lawan,
+     status lawan, penanda skor terkirim, penanda presence, dan pesan.
+     Dipanggil saat masuk lobi tanpa kode dan setiap kali arena battle
+     dengan id berbeda dimuat. */
+  function resetArenaState() {
+    setIndex(0)
+    setAnswers({})
+    setSelected(null)
+    setElapsedMs(0)
+    setOppAnswered(0)
+    setOppFinished(false)
+    setOppLeft(false)
+    setOppDisconnected(false)
+    submittedRef.current = false
+    seenOppRef.current = false
+    startTimeRef.current = null
+    oppAbsentSinceRef.current = null
+    setMessage(null)
+  }
+
+  /* v2.42: masuk arena untuk baris battle yang dimuat dari basis
+     data (jalur refresh / muat ulang berkode). Battle dengan id
+     berbeda dari yang sedang dimuat memicu reset menyeluruh dulu.
+     Bila ada draf sessionStorage untuk battle ini, jawaban, posisi,
+     dan waktu mulai dipulihkan darinya; draf yang sudah terkirim
+     (submitted) langsung mendarat di fase done, bukan arena, supaya
+     skor yang sudah terkirim tidak bisa dikerjakan ulang. */
+  function enterArenaFromRow(row: BattleRow) {
+    if (arenaBattleIdRef.current !== row.id) {
+      resetArenaState()
+      arenaBattleIdRef.current = row.id
+    }
+    setQuestions(resolveGameQuestions(row.question_ids))
+    const draft = userId ? loadBattleDraft(userId, row.id) : null
+    if (draft) {
+      setAnswers(draft.answers)
+      setIndex(draft.index)
+      startTimeRef.current = draft.startTimeEpoch
+      if (draft.submitted) {
+        submittedRef.current = true
+        const myTimeMs =
+          row.host_id === userId ? row.host_time_ms : row.guest_time_ms
+        if (myTimeMs !== null) setElapsedMs(myTimeMs)
+        setPhase('done')
+        return
+      }
+      setElapsedMs(Math.max(0, Date.now() - draft.startTimeEpoch))
+      setPhase('arena')
+      return
+    }
+    if (startTimeRef.current === null) {
+      startTimeRef.current = Date.now()
+    }
+    setPhase('arena')
+  }
 
   const userId = user?.id ?? null
 
@@ -182,6 +329,12 @@ export function BattlePage() {
   useEffect(() => {
     const effectiveCode = code
     if (!effectiveCode) {
+      /* v2.42: reset arena menyeluruh, bukan parsial. Dulu index,
+         answers, submittedRef, dan kawan-kawannya tidak ikut direset
+         di sini, jadi rematch lewat tombol "Battle lagi" membuka
+         arena battle kedua dalam keadaan tercemar battle pertama. */
+      resetArenaState()
+      arenaBattleIdRef.current = null
       setBattle(null)
       setRole(null)
       setQuestions([])
@@ -210,10 +363,13 @@ export function BattlePage() {
       const row = result.data
       setBattle(row)
       if (row.status === 'cancelled') {
+        /* v2.42: battle berakhir, draf arena tidak diperlukan lagi. */
+        clearBattleDraft(userId, row.id)
         setPhase('cancelled')
         return
       }
       if (row.status === 'finished') {
+        clearBattleDraft(userId, row.id)
         setQuestions(resolveGameQuestions(row.question_ids))
         setPhase('result')
         return
@@ -223,9 +379,9 @@ export function BattlePage() {
         if (row.status === 'waiting') {
           setPhase('waiting')
         } else {
-          setQuestions(resolveGameQuestions(row.question_ids))
-          startTimeRef.current = Date.now()
-          setPhase('arena')
+          /* v2.42: pulihkan draf arena bila ada (refresh di tengah
+             battle), jangan mulai dari soal 1 lagi. */
+          enterArenaFromRow(row)
         }
         return
       }
@@ -237,9 +393,7 @@ export function BattlePage() {
           return
         }
         setRole('guest')
-        setQuestions(resolveGameQuestions(row.question_ids))
-        startTimeRef.current = Date.now()
-        setPhase('arena')
+        enterArenaFromRow(row)
         return
       }
       /* Bukan host dan bukan tamu undangan: battle 1v1 hanya lewat
@@ -313,6 +467,9 @@ export function BattlePage() {
           setOppFinished(true)
         },
         onLeft: () => {
+          /* Broadcast keluar eksplisit (lawan menekan tombol keluar):
+             ini pasti, tanpa masa tenggang. */
+          setOppDisconnected(false)
           setOppLeft(true)
         },
         onPresence: (presentIds) => {
@@ -320,9 +477,32 @@ export function BattlePage() {
             role === 'host' ? battle.guest_id : battle.host_id
           if (!opponentId) return
           if (presentIds.includes(opponentId)) {
+            /* v2.42: lawan terlihat lagi: masa tenggang dibatalkan
+               dan status keluar PADAM. Dulu sekali menyala tidak
+               pernah padam, jadi lawan yang selesai refresh tetap
+               terbaca keluar. */
             seenOppRef.current = true
+            oppAbsentSinceRef.current = null
+            setOppDisconnected(false)
+            setOppLeft(false)
           } else if (seenOppRef.current) {
-            setOppLeft(true)
+            /* v2.42: lawan absen dari presence. Refresh biasa juga
+               begini, jadi jangan langsung vonis keluar: catat awal
+               absen dan tampilkan teks netral selama masa tenggang.
+               Vonis keluar hanya bila absennya sudah melewati ambang
+               tenggang (dicek di sini pada sinkronisasi berikutnya,
+               atau oleh efek penegak tenggang berkala di bawah,
+               karena sinkronisasi berikutnya bisa jadi tidak pernah
+               datang). */
+            if (oppAbsentSinceRef.current === null) {
+              oppAbsentSinceRef.current = Date.now()
+            }
+            setOppDisconnected(true)
+            if (
+              Date.now() - oppAbsentSinceRef.current >= OPP_LEFT_GRACE_MS
+            ) {
+              setOppLeft(true)
+            }
           }
         },
       },
@@ -333,6 +513,26 @@ export function BattlePage() {
       channelRef.current = null
     }
   }, [battle?.id, battle?.status, role, userId, username]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* v2.42: penegak masa tenggang presence. Sinkronisasi presence
+     berikutnya sesudah lawan hilang bisa jadi tidak pernah datang
+     (tidak ada perubahan lagi), jadi tenggang waktu dicek berkala:
+     lawan yang absen terkonfirmasi dan sudah melewati ambang tenggang
+     dinyatakan keluar. Bila lawan muncul lagi, onPresence memadamkan
+     semuanya sebelum tenggang ini sempat menyala. */
+  useEffect(() => {
+    if (!battle) return
+    if (phase !== 'arena' && phase !== 'done') return
+    const timer = setInterval(() => {
+      if (
+        oppAbsentSinceRef.current !== null &&
+        Date.now() - oppAbsentSinceRef.current >= OPP_LEFT_GRACE_MS
+      ) {
+        setOppLeft(true)
+      }
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [battle?.id, phase]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* Polling cadangan: lawan gabung, lawan selesai, atau battle batal. */
   useEffect(() => {
@@ -351,10 +551,12 @@ export function BattlePage() {
         const row = result.data
         setBattle(row)
         if (row.status === 'cancelled') {
+          if (userId) clearBattleDraft(userId, row.id)
           setPhase('cancelled')
           return
         }
         if (row.status === 'finished') {
+          if (userId) clearBattleDraft(userId, row.id)
           setPhase('result')
           return
         }
@@ -364,6 +566,12 @@ export function BattlePage() {
           row.status === 'active' &&
           row.guest_id !== null
         ) {
+          /* v2.42: masuk arena battle baru: reset menyeluruh dulu
+             supaya tidak ada sisa battle sebelumnya yang bocor. */
+          if (arenaBattleIdRef.current !== row.id) {
+            resetArenaState()
+            arenaBattleIdRef.current = row.id
+          }
           setQuestions(resolveGameQuestions(row.question_ids))
           startTimeRef.current = Date.now()
           setPhase('arena')
@@ -452,11 +660,25 @@ export function BattlePage() {
       return
     }
     setInvites((prev) => prev.filter((row) => row.id !== invite.id))
+    /* v2.42: masuk arena battle baru lewat undangan: reset
+       menyeluruh dulu, jangan bawa sisa battle sebelumnya. */
+    resetArenaState()
+    arenaBattleIdRef.current = accepted.data.id
     setBattle(accepted.data)
     setRole('guest')
     setQuestions(resolveGameQuestions(accepted.data.question_ids))
     startTimeRef.current = Date.now()
     setPhase('arena')
+    /* v2.42: samakan dengan jalur pop-up undangan: pindah ke URL
+       berkode battle ini. Dulu menerima dari kartu lobi membiarkan
+       URL di rute tanpa kode, jadi arena tidak punya alamat untuk
+       dimuat ulang dan satu refresh membuang pemain ke lobi; draf
+       sessionStorage juga hanya bisa dipulihkan lewat efek muat
+       berkode. Dari layar undangan (sudah berkode) navigasi ini
+       tidak mengubah apa pun. */
+    if (code !== accepted.data.code) {
+      navigate(`/main/battle/${accepted.data.code}`)
+    }
   }
 
   /* Tolak undangan battle: sesi dibatalkan lewat jalur penolakan
@@ -477,6 +699,8 @@ export function BattlePage() {
   async function handleCancel() {
     if (!battle) return
     channelRef.current?.send('left', { userId: userId ?? '' })
+    /* v2.42: battle dibatalkan, draf arenanya ikut dibuang. */
+    if (userId) clearBattleDraft(userId, battle.id)
     await abandonBattle(battle.id)
     navigate('/main/battle')
   }
@@ -499,6 +723,18 @@ export function BattlePage() {
     if (!question) return
     const nextAnswers = { ...answers, [question.id]: selected }
     setAnswers(nextAnswers)
+    /* v2.42: tulis draf arena setiap jawaban terkirim, supaya
+       refresh di tengah battle memulihkan jawaban, posisi soal, dan
+       waktu mulai yang asli. */
+    if (userId) {
+      saveBattleDraft(userId, {
+        battleId: battle.id,
+        answers: nextAnswers,
+        index: index + 1 >= questions.length ? index : index + 1,
+        startTimeEpoch: startTimeRef.current ?? Date.now(),
+        submitted: false,
+      })
+    }
     const correct = countCorrect(questions, nextAnswers)
     channelRef.current?.send('progress', {
       userId: userId ?? '',
@@ -537,8 +773,23 @@ export function BattlePage() {
     }
     setBattle(result.data)
     if (result.data.status === 'finished') {
+      /* v2.42: battle selesai, draf dibuang. */
+      if (userId) clearBattleDraft(userId, battle.id)
       setPhase('result')
     } else {
+      /* v2.42: simpan draf bertanda sudah terkirim. Bila pemain
+         refresh saat menunggu lawan, ia mendarat lagi di fase done,
+         bukan arena, jadi skor terkirim tidak bisa dikerjakan ulang
+         (dan submitBattleResult bersyarat menolak timpa di server). */
+      if (userId) {
+        saveBattleDraft(userId, {
+          battleId: battle.id,
+          answers: finalAnswers,
+          index,
+          startTimeEpoch: startTimeRef.current ?? Date.now(),
+          submitted: true,
+        })
+      }
       setPhase('done')
     }
   }
@@ -552,6 +803,25 @@ export function BattlePage() {
   const opponentName = opponentId
     ? (names[opponentId] ?? 'Lawan')
     : 'Lawan'
+  /* v2.42: waktu kirim skor lawan dari baris battle hasil polling
+     (null berarti lawan belum kirim skor). Dipakai sebagai syarat
+     konfirmasi tombol "Akhiri battle" di fase done, supaya tombol itu
+     tidak berdiri di atas presence saja. */
+  const oppTimeMs =
+    battle && role === 'host'
+      ? battle.guest_time_ms
+      : battle && role === 'guest'
+        ? battle.host_time_ms
+        : null
+  /* v2.42: klaim kemenangan karena lawan keluar hanya sah bila
+     presence sudah melewati masa tenggang (oppLeft) DAN baris battle
+     hasil polling mengonfirmasi battle masih active DAN lawan memang
+     belum kirim skor. */
+  const canClaimForfeit =
+    oppLeft &&
+    battle !== null &&
+    battle.status === 'active' &&
+    oppTimeMs === null
   /* Kategori battle ini, diturunkan dari soal tersimpan. */
   const battleCategory: BattleCategory = battle
     ? deriveBattleCategoryFromIds(battle.question_ids)
@@ -955,6 +1225,11 @@ export function BattlePage() {
               Lawan sudah selesai, hasil lagi dihitung...
             </p>
           )}
+          {oppDisconnected && !oppLeft && (
+            <p className="mt-2 rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-ink/70">
+              Lawan terputus sebentar, menunggu tersambung lagi...
+            </p>
+          )}
           {oppLeft && (
             <p className="mt-2 rounded-xl bg-accent-100 px-3 py-2 text-sm font-semibold text-accent-800">
               Lawan keluar dari battle. Kamu bisa mengakhiri battle
@@ -963,7 +1238,7 @@ export function BattlePage() {
             </p>
           )}
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-center">
-            {oppLeft && (
+            {canClaimForfeit && (
               <Button onClick={handleFinishEarly}>
                 Akhiri battle dan lihat hasil
               </Button>
@@ -1173,6 +1448,12 @@ export function BattlePage() {
               <Badge tone="amber">{opponentName} sudah selesai</Badge>
             )}
           </div>
+          {oppDisconnected && !oppLeft && (
+            <p className="mt-3 flex items-start gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-ink/70">
+              <InfoIcon width={16} height={16} className="mt-0.5 shrink-0" />
+              Lawan terputus sebentar, menunggu tersambung lagi...
+            </p>
+          )}
           {oppLeft && (
             <p className="mt-3 flex items-start gap-2 rounded-xl bg-accent-100 px-3 py-2 text-sm font-semibold text-accent-800">
               <InfoIcon width={16} height={16} className="mt-0.5 shrink-0" />

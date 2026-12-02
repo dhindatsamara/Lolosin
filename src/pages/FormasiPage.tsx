@@ -2051,7 +2051,7 @@ export function FormasiPage() {
         <p className="text-sm font-bold" aria-live="polite">
           {hasil.length === 0
             ? 'Menampilkan 0 formasi'
-            : `Menampilkan ${awal}–${akhir} dari ${hasil.length} formasi`}
+            : `Menampilkan ${awal.toLocaleString('id-ID')}–${akhir.toLocaleString('id-ID')} dari ${hasil.length.toLocaleString('id-ID')} formasi`}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           {/* Toggle tampilan hasil (v2.16): daftar kartu atau peta

@@ -43,16 +43,23 @@
  * pertahanan.
  *
  * Sumber data per modul:
- * - Statistik + Juara: query langsung ke tabel publik (profiles,
+ * - Statistik: query langsung ke tabel publik (profiles,
  *   tryout_results, weekly_winners) yang memang bisa dibaca publik.
- * - User + Kode + Pembayaran: Edge Function admin-actions (progress
- *   user, tabel codes, dan tabel payment_claims tidak bisa dibaca
- *   dari client).
+ * - User + Kode + Pembayaran + Juara: Edge Function admin-actions
+ *   (progress user, tabel codes, dan tabel payment_claims tidak
+ *   bisa dibaca dari client; Juara ikut jalur ini sejak v2.47
+ *   karena kolom code weekly_winners tidak lagi bisa dibaca
+ *   peran klien sesudah migrasi 016).
  * - Bank soal: dihitung dari bank yang dibundel di app.
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { JSX } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import {
+  Link,
+  Navigate,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom'
 import { useAuthUser } from '../lib/auth'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import {
@@ -527,7 +534,17 @@ export function AdminPage() {
   const { user, loading: authLoading } = useAuthUser()
   const navigate = useNavigate()
   const [adminStatus, setAdminStatus] = useState<AdminStatus | null>(null)
-  const [tab, setTab] = useState<TabId>('statistik')
+  /* v2.46: tab aktif persisten di URL lewat useSearchParams, jadi
+     refresh tetap di tab yang sama dan tautan bisa dibagikan per
+     tab. Nilai awal dibaca dari parameter tab, divalidasi terhadap
+     daftar TabId yang sah; tidak sah atau absen jatuh ke statistik. */
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [tab, setTab] = useState<TabId>(() => {
+    const dariUrl = searchParams.get('tab')
+    return NAV_ITEMS.some((n) => n.id === dariUrl)
+      ? (dariUrl as TabId)
+      : 'statistik'
+  })
   const [sidebarOpen, setSidebarOpen] = useState(false)
   /* v2.15.3: konfirmasi sebelum keluar dari panel admin, supaya
      tidak kepencet tanpa sengaja di tengah pekerjaan. */
@@ -635,6 +652,9 @@ export function AdminPage() {
 
   function goTo(id: TabId) {
     setTab(id)
+    /* v2.46: tulis tab ke URL dengan replace supaya riwayat
+       browser tidak penuh entri perpindahan tab. */
+    setSearchParams({ tab: id }, { replace: true })
     setSidebarOpen(false)
   }
 
@@ -1698,37 +1718,29 @@ function JuaraModule() {
     }
     setLoading(true)
     setError('')
-    const { data, error: winnersError } = await supabase
-      .from('weekly_winners')
-      .select(
-        'id, week_start, scope, rank, user_id, total, code, email_sent_at, badge_awarded',
+    /* v2.47: daftar juara dibaca lewat admin-actions (service
+       role), bukan lagi select langsung ke weekly_winners. Sejak
+       migrasi 016 kolom code tidak bisa dibaca peran klien, jadi
+       select langsung akan ditolak server. Aksi list_winners
+       mengembalikan baris juara lengkap dengan kode dan username
+       pemiliknya. */
+    const result = await callAdminAction<{
+      winners: Array<WinnerRow & { username: string | null }>
+    }>('list_winners', { limit: 100 })
+    if (!result.ok || !result.data) {
+      setError(
+        result.message ?? 'Daftar juara gagal dimuat, coba muat ulang ya.',
       )
-      .order('week_start', { ascending: false })
-      .order('scope', { ascending: true })
-      .order('rank', { ascending: true })
-      .limit(100)
-    if (winnersError) {
-      setError('Daftar juara gagal dimuat, coba muat ulang ya.')
       setLoading(false)
       return
     }
-    const rows = (data ?? []) as WinnerRow[]
+    const rows = result.data.winners ?? []
     setWinners(rows)
-    const ids = [...new Set(rows.map((r) => r.user_id))]
-    if (ids.length > 0) {
-      const { data: profiles } = await supabase
-        .from('profiles')
-        .select('id, username')
-        .in('id', ids)
-      const map: Record<string, string> = {}
-      for (const p of (profiles ?? []) as Array<{
-        id: string
-        username: string
-      }>) {
-        map[p.id] = p.username
-      }
-      setUsernames(map)
+    const map: Record<string, string> = {}
+    for (const row of rows) {
+      if (row.username) map[row.user_id] = row.username
     }
+    setUsernames(map)
     setLoading(false)
   }
 
