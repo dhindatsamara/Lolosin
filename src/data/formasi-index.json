@@ -1,8 +1,8 @@
 {
  "versi": 1,
- "dihasilkanPada": "2026-12-01T02:44:23.670Z",
- "totalBaris": 20200,
- "totalKuota": 129311,
+ "dihasilkanPada": "2026-12-02T01:49:03.914Z",
+ "totalBaris": 21429,
+ "totalKuota": 132498,
  "instansi": [
   "Badan Gizi Nasional",
   "Badan Intelijen Negara",
@@ -22,6 +22,7 @@
   "Kementerian Keuangan",
   "Kementerian Koperasi",
   "Kementerian Luar Negeri",
+  "Kementerian Pendidikan Dasar dan Menengah",
   "Kementerian Pertanian",
   "Kepolisian Negara",
   "Mahkamah Agung RI"
