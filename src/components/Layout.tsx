@@ -44,9 +44,13 @@ const NAV_ITEMS = [
  * terjangkau juga lewat footer ("Jelajahi") dan tombol "Lihat
  * peringkat" di halaman Tryout.
  *
- * Formasi dan Peringkat sengaja TIDAK masuk bottom nav mobile:
- * grid bawah sudah penuh 5 item. Di mobile, keduanya tetap
- * terjangkau lewat footer dan tile pintasan di dashboard.
+ * Dulu Formasi dan Peringkat sengaja TIDAK masuk bottom nav
+ * mobile (grid bawah penuh 5 item) dan hanya terjangkau lewat
+ * footer dan tile pintasan di dashboard. Keputusan itu dibatalkan
+ * di v2.41 (2 Des 2026, laporan Dhinda dari HP-nya: menu tidak
+ * ketemu): bottom nav mobile kini 6 kolom dengan tombol "Lainnya"
+ * di paling kanan yang membuka lembar berisi NAV_ITEMS_MORE yang
+ * sama seperti dropdown desktop.
  */
 const NAV_ITEMS_MAIN = NAV_ITEMS
 const NAV_ITEMS_MORE = [
@@ -122,6 +126,37 @@ function ChevronDownIcon() {
       aria-hidden="true"
     >
       <polyline points="6 9 12 15 18 9" />
+    </svg>
+  )
+}
+
+/** Ikon grid 2x2 (gaya Lucide "layout-grid") untuk tombol
+    "Lainnya" di bottom nav mobile (v2.41). Lokal di berkas ini
+    seperti ChevronUp/Down di atas: icons.tsx tidak punya ikon
+    grid dan berkas itu bukan cakupan paket ini. */
+function GridIcon({
+  width = 24,
+  height = 24,
+}: {
+  width?: number
+  height?: number
+}) {
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect width="7" height="7" x="3" y="3" rx="1" />
+      <rect width="7" height="7" x="14" y="3" rx="1" />
+      <rect width="7" height="7" x="14" y="14" rx="1" />
+      <rect width="7" height="7" x="3" y="14" rx="1" />
     </svg>
   )
 }
@@ -220,6 +255,133 @@ function MoreMenu() {
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * Bottom nav mobile + lembar "Lainnya" (v2.41, 2 Des 2026).
+ *
+ * Dhinda melaporkan dari HP-nya bahwa Formasi, Info CPNS, dan
+ * Peringkat tidak terjangkau dari navigasi mobile: bottom nav
+ * hanya berisi 5 item utama dan dropdown "Lainnya" hanya ada di
+ * header desktop. Kini bottom nav 6 kolom: lima item lama tidak
+ * berubah urutan, ikon, maupun tautannya, ditambah tombol
+ * "Lainnya" di paling kanan.
+ *
+ * - Mengetuk "Lainnya" membuka lembar menu tepat di atas nav,
+ *   berisi persis NAV_ITEMS_MORE (sama seperti dropdown desktop),
+ *   tiap baris tinggi sentuh minimal 48px.
+ * - Lembar tertutup saat memilih item, mengetuk lapisan gelap di
+ *   luarnya, menekan Escape, atau berpindah rute.
+ * - Tombol "Lainnya" ikut bergaya aktif saat rute saat ini salah
+ *   satu isi NAV_ITEMS_MORE (pola yang sama seperti MoreMenu
+ *   desktop); item yang aktif di dalam lembar ikut tertandai.
+ * - Komponen ini dirender SETELAH JumpButtons di Layout supaya
+ *   lembarnya (sesama z-40, urutan DOM yang menang) tidak tertutup
+ *   tombol jump saat sedang terbuka.
+ */
+function MobileBottomNav() {
+  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  const moreActive = NAV_ITEMS_MORE.some(
+    (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
+  )
+
+  // Berpindah rute selalu menutup lembar (termasuk tombol back).
+  useEffect(() => {
+    setOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open ])
+
+  const itemClass = (isActive: boolean) =>
+    cx(
+      'flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold transition-colors',
+      isActive
+        ? 'bg-primary-50 text-primary-700'
+        : 'text-ink/60 hover:bg-paper hover:text-ink',
+    )
+
+  return (
+    <>
+      {open && (
+        <div
+          aria-hidden="true"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-40 bg-ink/40 lg:hidden"
+        />
+      )}
+      <div className="fixed inset-x-0 bottom-0 z-40 lg:hidden">
+        {open && (
+          <div
+            role="menu"
+            aria-label="Menu lainnya"
+            className="border-t border-line bg-white"
+          >
+            <div className="mx-auto w-full max-w-2xl px-2 py-2">
+              <p className="px-3 pt-1 pb-1 text-[11px] font-extrabold tracking-[0.14em] text-ink/45 uppercase">
+                Lainnya
+              </p>
+              {NAV_ITEMS_MORE.map(({ to, label, icon: Icon, end }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={end}
+                  role="menuitem"
+                  onClick={() => setOpen(false)}
+                  className={({ isActive }) =>
+                    cx(
+                      'flex min-h-[48px] items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold transition-colors',
+                      isActive
+                        ? 'bg-primary-50 text-primary-700'
+                        : 'text-ink hover:bg-paper',
+                    )
+                  }
+                >
+                  <Icon width={22} height={22} />
+                  {label}
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        )}
+        <nav
+          aria-label="Navigasi bawah"
+          className="border-t border-line bg-white/95 backdrop-blur"
+        >
+          <div className="mx-auto grid w-full max-w-2xl grid-cols-6 gap-1 px-2 py-2">
+            {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) => itemClass(isActive)}
+              >
+                <Icon width={22} height={22} />
+                {label}
+              </NavLink>
+            ))}
+            <button
+              type="button"
+              onClick={() => setOpen((prev) => !prev)}
+              aria-haspopup="true"
+              aria-expanded={open}
+              className={itemClass(moreActive || open)}
+            >
+              <GridIcon width={22} height={22} />
+              Lainnya
+            </button>
+          </div>
+        </nav>
+      </div>
+    </>
   )
 }
 
@@ -478,34 +640,12 @@ export function Layout() {
         </div>
       </footer>
 
-      {/* Bottom nav (mobile saja) */}
-      <nav
-        aria-label="Navigasi bawah"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur lg:hidden"
-      >
-        <div className="mx-auto grid w-full max-w-2xl grid-cols-5 gap-1 px-2 py-2">
-          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                cx(
-                  'flex flex-col items-center gap-0.5 rounded-xl py-2 text-[11px] font-bold transition-colors',
-                  isActive
-                    ? 'bg-primary-50 text-primary-700'
-                    : 'text-ink/60 hover:bg-paper hover:text-ink',
-                )
-              }
-            >
-              <Icon width={22} height={22} />
-              {label}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
       {/* Tombol jump ke atas/bawah, tampil di semua page */}
       <JumpButtons />
+      {/* Bottom nav (mobile saja) + lembar Lainnya (v2.41).
+          Dirender sesudah JumpButtons supaya lembar Lainnya yang
+          terbuka tidak tertutup tombol jump (sama-sama z-40). */}
+      <MobileBottomNav />
       {/* Host perayaan gamifikasi (naik level, lencana, milestone streak) */}
       <CelebrationHost />
       {/* Pop-up undangan battle 1v1 yang baru masuk (v2.24). Di
