@@ -104,8 +104,8 @@ function friendlyAuthError(message: string): string {
   if (lower.includes('email not confirmed')) {
     return 'Emailmu belum dikonfirmasi. Cek inbox dan klik tautan konfirmasinya dulu ya.'
   }
-  if (lower.includes('password should be at least 6 characters')) {
-    return 'Password minimal 6 karakter ya.'
+  if (lower.includes('password should be at least 8 characters')) {
+    return 'Password minimal 8 karakter ya.'
   }
   if (lower.includes('invalid email') || lower.includes('email address')) {
     return 'Format email-nya belum benar ya.'

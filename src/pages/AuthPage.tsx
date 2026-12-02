@@ -35,7 +35,7 @@ import {
 type Mode = 'masuk' | 'daftar'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const PASSWORD_MIN_LENGTH = 6
+const PASSWORD_MIN_LENGTH = 8
 
 const INPUT_CLASS =
   'w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm font-medium outline-none placeholder:text-ink/60 focus:border-primary-600 focus:ring-2 focus:ring-primary-100'
