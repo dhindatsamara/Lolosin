@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { getLevel, useStore } from '../lib/store'
 import { getRankTitle } from '../lib/ranks'
+import { usePageTitle } from '../lib/page-title'
 import { FEEDBACK_EMAIL, FEEDBACK_SUBJECT, OFFICIAL_LINKS } from '../lib/site'
 import { cx } from '../lib/utils'
 import { Mascot } from './Mascot'
@@ -15,6 +16,7 @@ import {
   FlameIcon,
   GamepadIcon,
   HomeIcon,
+  InfoIcon,
   RankingIcon,
   TargetIcon,
   TrophyIcon,
@@ -24,8 +26,8 @@ import {
 /**
  * Navigasi utama (v2.6): Main KEMBALI ke baris header karena game
  * adalah daya jual utama app. Lima tautan: Beranda, Belajar,
- * Latihan, Tryout, Main. Dropdown "Lainnya" berisi TEPAT DUA item:
- * Formasi + Peringkat.
+ * Latihan, Tryout, Main. Dropdown "Lainnya" berisi Formasi +
+ * Peringkat, ditambah Info CPNS sejak v2.27.
  */
 const NAV_ITEMS = [
   { to: '/', label: 'Beranda', icon: HomeIcon, end: true },
@@ -37,7 +39,8 @@ const NAV_ITEMS = [
 
 /**
  * Navigasi desktop (v2.6): kelima item utama di baris header,
- * dropdown "Lainnya" menampung Formasi + Peringkat. Peringkat tetap
+ * dropdown "Lainnya" menampung Formasi + Peringkat (+ Info CPNS
+ * sejak v2.27). Peringkat tetap
  * terjangkau juga lewat footer ("Jelajahi") dan tombol "Lihat
  * peringkat" di halaman Tryout.
  *
@@ -48,6 +51,12 @@ const NAV_ITEMS = [
 const NAV_ITEMS_MAIN = NAV_ITEMS
 const NAV_ITEMS_MORE = [
   { to: '/formasi', label: 'Formasi', icon: BriefcaseIcon, end: false },
+  {
+    to: '/info-cpns',
+    label: 'Info CPNS',
+    icon: InfoIcon,
+    end: false,
+  },
   {
     to: '/leaderboard',
     label: 'Peringkat',
@@ -72,6 +81,10 @@ const FOOTER_LINKS = [
   { to: '/tryout', label: 'Tryout' },
   { to: '/leaderboard', label: 'Peringkat' },
   { to: '/formasi', label: 'Formasi' },
+  // v2.31: SKB dan Info CPNS ikut di footer supaya dua halaman
+  // penting ini gampang ditemukan dari mana pun.
+  { to: '/skb', label: 'Kisi-kisi SKB' },
+  { to: '/info-cpns', label: 'Info CPNS' },
 ] as const
 
 /** Ikon chevron atas/bawah inline (gaya Lucide, seperti icons.tsx):
@@ -295,6 +308,9 @@ export function Layout() {
   const { xp, streak } = useStore()
   const level = getLevel(xp)
   const rankTitle = getRankTitle(level)
+  // Judul dokumen per rute (v2.31): Beranda, Belajar, Tryout,
+  // Formasi, Info CPNS, SKB, Premium, dan Main punya title sendiri.
+  usePageTitle()
 
   return (
     <div className="min-h-dvh">

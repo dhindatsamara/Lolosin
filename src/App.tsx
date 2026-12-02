@@ -33,6 +33,7 @@ import { BattlePage } from './pages/BattlePage'
 import { BelajarPage } from './pages/BelajarPage'
 import { BenarSalahKilatPage } from './pages/BenarSalahKilatPage'
 import { FormasiPage } from './pages/FormasiPage'
+import { InfoCpnsPage } from './pages/InfoCpnsPage'
 import { HomePage } from './pages/HomePage'
 import { KartuKilatPage } from './pages/KartuKilatPage'
 import { KuisKilatPage } from './pages/KuisKilatPage'
@@ -48,8 +49,6 @@ import { SectionDetailPage } from './pages/SectionDetailPage'
 import { SessionHostPage } from './pages/SessionHostPage'
 import { SkbPage } from './pages/SkbPage'
 import { SessionJoinPage } from './pages/SessionJoinPage'
-import { TipsOsiPage } from './pages/TipsOsiPage'
-import { TipsTrikPage } from './pages/TipsTrikPage'
 import { SimulasiCatPage } from './pages/SimulasiCatPage'
 import { TryoutAkbarPage } from './pages/TryoutAkbarPage'
 import { TryoutHasilPage } from './pages/TryoutHasilPage'
@@ -405,8 +404,10 @@ export default function App() {
               path="belajar/:materiId/:sectionId"
               element={<SectionDetailPage />}
             />
-            <Route path="tips-trik" element={<TipsTrikPage />} />
-            <Route path="tips" element={<TipsOsiPage />} />
+            {/* v2.25: route tips-trik dan tips dipensiunkan. Tips per
+                subtes sekarang tampil di dalam halaman Belajar tiap
+                subtes; kunjungan ke alamat lama jatuh ke catch-all
+                di bawah (kembali ke Beranda). */}
             <Route path="latihan" element={<LatihanPage />} />
             <Route path="latihan/jalan" element={<LatihanJalanPage />} />
             <Route
@@ -420,6 +421,7 @@ export default function App() {
             <Route path="tryout/simulasi" element={<SimulasiCatPage />} />
             <Route path="leaderboard" element={<LeaderboardPage />} />
             <Route path="formasi" element={<FormasiPage />} />
+            <Route path="info-cpns" element={<InfoCpnsPage />} />
             <Route path="skb" element={<SkbPage />} />
             <Route path="auth" element={<AuthPage />} />
             <Route path="profil" element={<ProfilPage />} />

@@ -18,6 +18,23 @@
  * stage di kanan) supaya kartu jauh lebih pendek. Picker outfit
  * dan tombol bagikan tetap di bawah, menempel tengah seperti dulu.
  *
+ * Panggung besar (v2.35, arahan Dhinda atas preview v2.34): kartu
+ * dinilai terasa seperti panel pengaturan karena Osi kecil di
+ * pojok. Baris horizontal v2.6 DIBUANG: Osi kini tampil GEDE
+ * (176px) di atas cakram blob lembut (bahasa visual hero Beranda
+ * tamu) sebagai pusat perhatian kartu, info stage di bawahnya
+ * menempel tengah, lalu picker dan tombol bagikan. Perilaku tidak
+ * berubah sama sekali: outfit terkunci per streak, bagikan foto
+ * PNG 1080x1350 dari SVG maskot yang sama, bagikan teks sharePet.
+ *
+ * Tinggi disamakan (v2.36, koreksi Dhinda atas preview v2.35):
+ * kartu mengisi penuh tinggi baris grid area atas Beranda login
+ * (h-full dari pemanggil) dan kolom kontennya terpusat vertikal
+ * (justify-center), jadi saat kartu sapaan yang lebih tinggi,
+ * konten kartu ini tidak menempel di atas menyisakan lubang
+ * besar di bawah. Saat tinggi alami, tidak ada kelonggaran
+ * sehingga tampilannya persis seperti sebelumnya.
+ *
  * Picker outfit: user memilih outfit yang sudah TERBUKA sesuai
  * stage streak; outfit terkunci tampil abu-abu dengan syarat
  * streaknya. Pilihan tersimpan per-user (localStorage namespaced,
@@ -130,57 +147,66 @@ export function PetCard({ className }: { className?: string }) {
   }
 
   return (
-    <Card className={cx('border-primary-200 bg-primary-50 p-3.5', className)}>
-      <div className="flex flex-col items-center text-center">
-        {/* Baris horizontal (v2.6): maskot di kiri, info stage di
-            kanan, supaya kartu jauh lebih pendek daripada tumpukan
-            vertikal. */}
-        <div className="flex w-full items-center gap-3.5 text-left">
-          {/* Saat streak putus, Osi ngambek (mood marah). Logika outfit
-              streak tidak berubah. */}
-          <span ref={mascotWrapRef} className="inline-flex shrink-0">
+    <Card className={cx('border-primary-200 bg-primary-50 p-5 lg:p-6', className)}>
+      <div className="flex h-full flex-col items-center justify-center text-center">
+        {/* Panggung Osi besar (v2.35): Osi 176px di atas cakram
+            blob lembut dua lapis, bahasa visual yang sama seperti
+            panggung maskot hero Beranda tamu (blob hijau muda +
+            aksen amber transparan di atas kartu hijau sangat muda
+            ini). Saat streak putus, Osi ngambek (mood marah).
+            Logika outfit streak tidak berubah. */}
+        <div className="relative mx-auto w-full max-w-[264px]">
+          <div
+            className="blob-soft absolute inset-x-5 top-9 bottom-2 bg-primary-200/80"
+            aria-hidden="true"
+          />
+          <div
+            className="blob-soft absolute inset-x-12 top-3 bottom-14 bg-accent-400/30"
+            aria-hidden="true"
+          />
+          <span ref={mascotWrapRef} className="relative flex justify-center">
             <Mascot
               mood={streakBroken ? 'marah' : 'senang'}
-              size={80}
+              size={176}
               outfit={outfit}
-              className="float-soft h-auto w-20"
+              className="float-soft h-auto w-44"
             />
           </span>
-          <div className="min-w-0 flex-1">
-            <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-twk shadow-soft">
-              <FlameIcon width={14} height={14} />
-              Streak {streak} hari
-            </span>
-            <p className="kicker mt-1.5">Peliharaanmu</p>
-            <h2 className="mt-0.5 font-display text-lg leading-tight font-extrabold">
-              {stage.nama}
-            </h2>
-            <p className="mt-0.5 text-sm leading-relaxed font-medium text-ink/70">
-              {stage.deskripsi}
-            </p>
-            {next ? (
-              <div className="mt-2">
-                <ProgressBar
-                  value={streak - stage.minStreak}
-                  max={next.minStreak - stage.minStreak}
-                  tone="primary"
-                  label={`Progres menuju ${next.nama}`}
-                />
-                <p className="mt-1.5 text-xs font-bold text-ink/60">
-                  {remaining} hari lagi menuju {next.nama}
-                </p>
-              </div>
-            ) : (
-              <p className="mt-2 text-sm font-bold text-primary-700">
-                Kamu sudah sampai tahap tertinggi. Pertahankan streak-mu.
-              </p>
-            )}
-          </div>
         </div>
+
+        {/* Info stage di bawah panggung, menempel tengah. */}
+        <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-twk shadow-soft">
+          <FlameIcon width={14} height={14} />
+          Streak {streak} hari
+        </span>
+        <p className="kicker mt-2">Peliharaanmu</p>
+        <h2 className="mt-0.5 font-display text-2xl leading-tight font-extrabold">
+          {stage.nama}
+        </h2>
+        <p className="mt-1 max-w-sm text-sm leading-relaxed font-medium text-ink/70">
+          {stage.deskripsi}
+        </p>
+        {next ? (
+          <div className="mt-3 w-full max-w-sm">
+            <ProgressBar
+              value={streak - stage.minStreak}
+              max={next.minStreak - stage.minStreak}
+              tone="primary"
+              label={`Progres menuju ${next.nama}`}
+            />
+            <p className="mt-1.5 text-xs font-bold text-ink/60">
+              {remaining} hari lagi menuju {next.nama}
+            </p>
+          </div>
+        ) : (
+          <p className="mt-3 text-sm font-bold text-primary-700">
+            Kamu sudah sampai tahap tertinggi. Pertahankan streak-mu.
+          </p>
+        )}
 
         {/* Picker outfit: mini maskot per outfit, terkunci bila syarat
             streak belum terpenuhi. */}
-        <div className="mt-2.5 w-full border-t border-dashed border-line pt-2.5">
+        <div className="mt-4 w-full border-t border-dashed border-line pt-3.5">
           <p className="text-xs font-extrabold tracking-wide text-ink/60 uppercase">
             Gaya {MASCOT_NAME}
           </p>
@@ -232,14 +258,16 @@ export function PetCard({ className }: { className?: string }) {
           </div>
         </div>
 
-        {/* Bagikan: foto (utama) + teks (opsi kedua). */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
-          <Button size="sm" onClick={handleSharePhoto}>
-            <CameraIcon width={16} height={16} />
+        {/* Bagikan: foto (utama) + teks (opsi kedua). Ukuran
+            tombol dinaikkan dari sm ke bawaan di v2.35 supaya
+            terasa menonjol sebagai aksi utama kartu ini. */}
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <Button onClick={handleSharePhoto}>
+            <CameraIcon width={18} height={18} />
             Bagikan foto
           </Button>
-          <Button size="sm" variant="outline" onClick={handleShareText}>
-            <ShareIcon width={16} height={16} />
+          <Button variant="outline" onClick={handleShareText}>
+            <ShareIcon width={18} height={18} />
             Bagikan teks
           </Button>
           {/* Bubble status: selalu di DOM, sembunyi via opacity */}

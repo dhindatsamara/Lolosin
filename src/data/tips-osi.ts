@@ -169,7 +169,7 @@ export const TIPS_OSI_TIU: SubtesTipsOsi = {
     {
       id: 'tiu-hitung-cepat',
       judul: 'Kuasai trik hitung cepat',
-      isi: 'Persentase, pecahan, dan perbandingan muncul terus di TIU, dan semuanya bisa dikerjakan jauh lebih cepat dengan trik khusus. Osi sudah menyiapkan bagian materi khusus buat ini, buka kartunya di bawah daftar tips TIU ini ya.',
+      isi: 'Persentase, pecahan, dan perbandingan muncul terus di TIU, dan semuanya bisa dikerjakan jauh lebih cepat dengan trik khusus. Osi sudah menyiapkan bagian materi khusus buat ini, namanya Trik Berhitung Cepat di materi TIU, buka dan pelajari bagian itu ya.',
       mood: 'semangat',
     },
     {
@@ -258,3 +258,180 @@ export const TIPS_OSI_PER_SUBTES: SubtesTipsOsi[] = [
   TIPS_OSI_TIU,
   TIPS_OSI_TKP,
 ]
+
+/* ------------------------------------------------------------------ */
+/* Pemetaan tips ke materi (v2.29)                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Sebaran tips ke materi (v2.29): Dhinda menilai 10 tips yang ditumpuk
+ * umum di halaman subjek bikin overwhelmed, jadi tips yang jelas
+ * nyambung ke satu topik DIPINDAH ke pembaca materi topik itu.
+ * Pemetaan ini pasangan (id dokumen, subtopik persis seperti di data
+ * materi): kartu "Tips Osi buat materi ini" tampil di pembaca untuk
+ * semua bagian yang dokumen + subtopiknya cocok.
+ *
+ * Tips yang TIDAK punya entri di tabel ini adalah tips umum (strategi
+ * ujian: atur waktu, eliminasi, urutan pengerjaan, sikap dasar TKP,
+ * dan sejenisnya). Tips umum tidak dipaksakan ke materi; ia tetap di
+ * halaman subjek dalam satu kartu ringkas yang bisa dilipat. Isi dan
+ * judul semua tips tidak berubah, hanya penempatannya.
+ */
+export interface TujuanTipsOsi {
+  /** Id dokumen materi, mis. `tiu-handbook-numerik`. */
+  docId: string
+  /** Nama subtopik di dalam dokumen itu, persis seperti data materi. */
+  subtopik: string
+}
+
+export const PEMETAAN_TIPS_OSI: Record<string, TujuanTipsOsi[]> = {
+  /* TWK: 5 terpetakan, 5 umum. */
+  'twk-empat-konsensus': [
+    { docId: 'twk-cheat-sheet', subtopik: 'Empat Konsensus Kebangsaan' },
+    { docId: 'twk-integritas-pilar', subtopik: 'Empat Konsensus Kebangsaan' },
+  ],
+  'twk-pasal-isi': [
+    { docId: 'twk-uud-1945-kelompok-pasal', subtopik: 'UUD 1945' },
+    { docId: 'twk-modul-ringkasan', subtopik: 'UUD 1945' },
+  ],
+  'twk-pancasila-pengamalan': [
+    { docId: 'twk-bang-arya', subtopik: 'Pancasila' },
+    {
+      docId: 'twk-rangkuman-temenasn',
+      subtopik: 'Pancasila sebagai Ideologi Terbuka',
+    },
+    { docId: 'twk-modul-ringkasan', subtopik: 'Pancasila' },
+  ],
+  'twk-bahasa-indonesia': [
+    {
+      docId: 'twk-modul-ringkasan',
+      subtopik: 'Kemampuan Berbahasa Indonesia',
+    },
+    { docId: 'twk-cheat-sheet', subtopik: 'Bahasa Indonesia' },
+    { docId: 'twk-bang-arya', subtopik: 'Bahasa Indonesia' },
+  ],
+  'twk-garis-waktu': [
+    // Bagian tunggal subtopik ini adalah "Timeline UUD 1945".
+    { docId: 'twk-bang-arya', subtopik: 'Bela Negara' },
+    {
+      docId: 'twk-rangkuman-temenasn',
+      subtopik: 'Sejarah Perumusan Pancasila',
+    },
+  ],
+
+  /* TIU: 7 terpetakan, 3 umum. */
+  'tiu-deret-angka': [
+    { docId: 'tiu-handbook-numerik', subtopik: 'Deret angka' },
+    { docId: 'tiu-cheat-sheet', subtopik: 'Deret dan barisan' },
+  ],
+  'tiu-silogisme': [
+    { docId: 'tiu-handbook-verbal', subtopik: 'Silogisme' },
+    { docId: 'tiu-cheat-sheet', subtopik: 'Silogisme dan logika' },
+    { docId: 'tiu-modul', subtopik: 'Silogisme' },
+  ],
+  'tiu-analogi': [
+    { docId: 'tiu-handbook-verbal', subtopik: 'Analogi' },
+    { docId: 'tiu-analogi-verbal', subtopik: 'Definisi analogi verbal' },
+    {
+      docId: 'tiu-analogi-verbal',
+      subtopik: 'Bentuk-bentuk soal analogi (tiga kata)',
+    },
+    {
+      docId: 'tiu-cheat-sheet',
+      subtopik: 'Analogi dan sinonim-antonim verbal',
+    },
+  ],
+  'tiu-induktif': [
+    { docId: 'tiu-handbook-verbal', subtopik: 'Penalaran Induktif' },
+  ],
+  'tiu-matriks': [
+    { docId: 'tiu-handbook-figural', subtopik: 'Penalaran Matriks' },
+  ],
+  'tiu-soal-cerita': [
+    { docId: 'tiu-handbook-numerik', subtopik: 'Soal cerita' },
+    { docId: 'tiu-cheat-sheet', subtopik: 'Soal cerita numerik' },
+  ],
+  'tiu-hitung-cepat': [
+    { docId: 'tiu-handbook-numerik', subtopik: 'Hitung cepat' },
+    { docId: 'tiu-hitung-cepat', subtopik: 'Teknik hitung cepat' },
+    { docId: 'tiu-cheat-sheet', subtopik: 'Hitung cepat dan persen' },
+  ],
+
+  /* TKP: 6 terpetakan, 4 umum. */
+  'tkp-proaktif': [
+    { docId: 'tkp-modul', subtopik: 'Inisiatif' },
+    { docId: 'tkp-karakter-perilaku', subtopik: 'Inisiatif' },
+  ],
+  'tkp-kepentingan-umum': [
+    { docId: 'tkp-modul', subtopik: 'Orientasi pelayanan' },
+    { docId: 'tkp-karakter-perilaku', subtopik: 'Orientasi pelayanan' },
+    { docId: 'tkp-cheat-sheet', subtopik: 'Pelayanan publik' },
+  ],
+  'tkp-integritas': [
+    { docId: 'tkp-modul', subtopik: 'Integritas' },
+    { docId: 'tkp-karakter-perilaku', subtopik: 'Integritas' },
+  ],
+  'tkp-hindari-ekstrem': [
+    { docId: 'tkp-modul', subtopik: 'Pengendalian diri' },
+    { docId: 'tkp-karakter-perilaku', subtopik: 'Pengendalian diri' },
+  ],
+  'tkp-kerja-sama': [
+    { docId: 'tkp-cheat-sheet', subtopik: 'Jejaring kerja' },
+    { docId: 'tkp-rangkuman-temenasn', subtopik: 'Jejaring kerja' },
+    { docId: 'tkp-kartu-sakti', subtopik: 'Jejaring kerja' },
+  ],
+  'tkp-adaptasi-teknologi': [
+    {
+      docId: 'tkp-cheat-sheet',
+      subtopik:
+        'Adaptasi terhadap Perkembangan Teknologi Informasi dan Komunikasi',
+    },
+    {
+      docId: 'tkp-rangkuman-temenasn',
+      subtopik:
+        'Adaptasi terhadap Perkembangan Teknologi Informasi dan Komunikasi',
+    },
+    {
+      docId: 'tkp-kartu-sakti',
+      subtopik:
+        'Adaptasi terhadap Perkembangan Teknologi Informasi dan Komunikasi',
+    },
+  ],
+}
+
+/** Seluruh tips dari tiga subtes, urutan kanonis TWK, TIU, TKP. */
+const SEMUA_TIPS_OSI: TipOsi[] = TIPS_OSI_PER_SUBTES.flatMap((d) => d.tips)
+
+/**
+ * Tips yang terpetakan ke satu pasangan dokumen + subtopik, dalam
+ * urutan kanonis daftar tips subtesnya. Array kosong berarti bagian
+ * itu tidak punya tips nempel (kartu tidak dirender).
+ */
+export function getTipsUntukBagian(
+  docId: string,
+  subtopik: string,
+): TipOsi[] {
+  return SEMUA_TIPS_OSI.filter((tip) =>
+    (PEMETAAN_TIPS_OSI[tip.id] ?? []).some(
+      (t) => t.docId === docId && t.subtopik === subtopik,
+    ),
+  )
+}
+
+/**
+ * Tips umum satu subtes: tips yang tidak punya entri pemetaan sama
+ * sekali. Inilah isi kartu ringkas "Tips umum menghadapi ..." di
+ * halaman subjek.
+ */
+export function getTipsUmum(materi: Materi): TipOsi[] {
+  const data = TIPS_OSI_PER_SUBTES.find((d) => d.subtes === materi)
+  if (!data) return []
+  return data.tips.filter((tip) => !PEMETAAN_TIPS_OSI[tip.id])
+}
+
+/** Apakah satu dokumen memuat minimal satu tips terpetakan. */
+export function dokumenPunyaTips(docId: string): boolean {
+  return Object.values(PEMETAAN_TIPS_OSI).some((tujuan) =>
+    tujuan.some((t) => t.docId === docId),
+  )
+}

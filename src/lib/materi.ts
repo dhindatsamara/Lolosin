@@ -458,6 +458,58 @@ export function groupEntriesBySubtopik(
   return groups
 }
 
+/**
+ * Urutan baca kanonis satu grup tampilan: urutan yang persis tampil
+ * di halaman detail materi, yaitu seluruh bagian grup dikelompokkan
+ * ulang per subtopik lalu diratakan. Semua navigasi baca (tombol
+ * Lanjutkan di halaman materi, tombol sebelum/sesudah di pembaca)
+ * wajib memakai urutan ini. Urutan per dokumen bisa berbeda: satu
+ * subtopik dapat tersebar di beberapa dokumen grup, dan daftar
+ * menampilkannya menyatu. Contoh nyata: di Cheat Sheet TWK, bagian
+ * subtopik Nasionalisme dari dokumen kata kunci tampil di posisi 2,
+ * sebelum bagian Bela Negara dokumen utama di posisi 4.
+ */
+export function groupDisplayEntries(group: MateriGroup): SectionEntry[] {
+  return groupEntriesBySubtopik(groupSections(group)).flatMap(
+    (g) => g.entries,
+  )
+}
+
+/**
+ * Bagian sebelum/sesudah satu bagian dalam urutan tampil grup,
+ * beserta posisinya. Entri membawa dokumen asalnya karena urutan
+ * tampil bisa menyeberang antar dokumen dalam satu grup.
+ */
+export function getGroupSectionNav(
+  group: MateriGroup,
+  docId: string | undefined,
+  sectionId: string | undefined,
+): {
+  prev: SectionEntry | undefined
+  next: SectionEntry | undefined
+  index: number
+  total: number
+} {
+  const entries = groupDisplayEntries(group)
+  const index = entries.findIndex(
+    (e) => e.doc.id === docId && e.section.id === sectionId,
+  )
+  if (index < 0) {
+    return {
+      prev: undefined,
+      next: undefined,
+      index: -1,
+      total: entries.length,
+    }
+  }
+  return {
+    prev: entries[index - 1],
+    next: entries[index + 1],
+    index,
+    total: entries.length,
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Tabel pangkat (dokumen `tiu-tabel-pangkat`)                         */
 /* ------------------------------------------------------------------ */
@@ -591,17 +643,20 @@ export function groupReadProgress(
   return toProgress(done, total)
 }
 
-/** Bagian pertama yang belum dibaca dalam satu grup, beserta dokumennya. */
+/**
+ * Bagian pertama yang belum dibaca dalam satu grup, beserta
+ * dokumennya. Mengikuti urutan tampil grup (groupDisplayEntries),
+ * BUKAN urutan per dokumen: versi lama yang menghabiskan dokumen
+ * satu per satu membuat tombol Lanjutkan melompati bagian yang di
+ * daftar tampil lebih dulu (kasus Cheat Sheet TWK, diperbaiki
+ * v2.25).
+ */
 export function groupNextUnreadSection(
   group: MateriGroup,
   readSections: Iterable<string>,
 ): SectionEntry | undefined {
   const read = toReadSet(readSections)
-  for (const doc of group.docs) {
-    const section = flattenGroupedSections(doc).find((s) => !read.has(s.id))
-    if (section) return { doc, section }
-  }
-  return undefined
+  return groupDisplayEntries(group).find((e) => !read.has(e.section.id))
 }
 
 /* ------------------------------------------------------------------ */

@@ -13,12 +13,16 @@ import {
   docReadProgress,
   getDocument,
   getGroupForDocument,
+  getGroupSectionNav,
   getSection,
   getSectionNav,
   getTabelForSection,
   stripTabelContoh,
 } from '../lib/materi'
 import { useStore, XP_SECTION_READ } from '../lib/store'
+import { Mascot } from '../components/Mascot'
+import { MASCOT_NAME } from '../lib/mascot'
+import { getTipsUntukBagian } from '../data/tips-osi'
 import { resolveGambarSrc } from '../lib/materiGambar'
 import { completeSectionRead } from '../lib/gamification'
 import { cx } from '../lib/utils'
@@ -32,7 +36,7 @@ export function SectionDetailPage() {
 
   const doc = getDocument(materiId)
   const section = getSection(materiId, sectionId)
-  const nav = getSectionNav(materiId, sectionId)
+  const navDoc = getSectionNav(materiId, sectionId)
 
   // Kembali ke atas setiap pindah bagian.
   useEffect(() => {
@@ -51,6 +55,10 @@ export function SectionDetailPage() {
   }
 
   const isRead = readSections.includes(section.id)
+  // Tips Osi yang terpetakan ke subtopik bagian ini (v2.29): tips
+  // tidak lagi ditumpuk umum di halaman subjek, tapi nempel di
+  // materi yang sesuai. Kosong berarti bagian ini tanpa kartu tips.
+  const tipsBagian = getTipsUntukBagian(doc.id, section.subtopik)
   const progress = docReadProgress(doc, readSections)
   const gambarSrc = section.gambar
     ? resolveGambarSrc(section.gambar)
@@ -60,6 +68,37 @@ export function SectionDetailPage() {
   // Kembali ke tampilan grup materi (judul sudah tanpa atribusi sumber).
   const group = getGroupForDocument(doc.id)
   const backTarget = group ? `/belajar/${group.id}` : `/belajar/${doc.id}`
+
+  // Navigasi sebelum/sesudah mengikuti urutan tampil grup (v2.25):
+  // satu subtopik bisa tersebar di beberapa dokumen grup, jadi
+  // tetangga bagian ini di daftar materi belum tentu sedokumen.
+  // Jatuh kembali ke navigasi per dokumen bila bagian tidak
+  // ditemukan di urutan grupnya.
+  const navGrup = group
+    ? getGroupSectionNav(group, doc.id, section.id)
+    : undefined
+  const nav =
+    navGrup && navGrup.index >= 0
+      ? {
+          prev: navGrup.prev
+            ? { docId: navGrup.prev.doc.id, section: navGrup.prev.section }
+            : undefined,
+          next: navGrup.next
+            ? { docId: navGrup.next.doc.id, section: navGrup.next.section }
+            : undefined,
+          index: navGrup.index,
+          total: navGrup.total,
+        }
+      : {
+          prev: navDoc.prev
+            ? { docId: doc.id, section: navDoc.prev }
+            : undefined,
+          next: navDoc.next
+            ? { docId: doc.id, section: navDoc.next }
+            : undefined,
+          index: navDoc.index,
+          total: navDoc.total,
+        }
 
   function handleMarkRead() {
     if (completeSectionRead(section!.id, doc!.materi)) {
@@ -108,6 +147,40 @@ export function SectionDetailPage() {
       */}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-10">
         <article className="min-w-0">
+          {/* Kartu tips nempel materi (v2.29): hanya tampil bila
+              subtopik bagian ini punya tips terpetakan di
+              PEMETAAN_TIPS_OSI. Ditaruh paling awal isi bagian
+              supaya tipsnya dibaca sebelum masuk ke materinya. */}
+          {tipsBagian.length > 0 && (
+            <section
+              aria-label={`Tips ${MASCOT_NAME} buat materi ini`}
+              className="mb-8 rounded-2xl border border-accent-300 bg-accent-50 p-4 shadow-soft sm:p-5"
+            >
+              <div className="flex items-center gap-2.5">
+                <Mascot
+                  mood={tipsBagian[0].mood}
+                  size={40}
+                  className="shrink-0"
+                />
+                <h2 className="font-display text-base leading-snug font-extrabold">
+                  Tips {MASCOT_NAME} buat materi ini
+                </h2>
+              </div>
+              <div className="mt-3 flex flex-col gap-3">
+                {tipsBagian.map((tip) => (
+                  <div key={tip.id}>
+                    <h3 className="font-display text-sm leading-snug font-extrabold">
+                      {tip.judul}
+                    </h3>
+                    <p className="mt-0.5 text-sm leading-relaxed text-ink/70">
+                      {tip.isi}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {section.poin_inti && section.poin_inti.length > 0 && (
             <div className="mb-8 lg:hidden">
               <PoinIntiCard poinInti={section.poin_inti} />
@@ -157,15 +230,15 @@ export function SectionDetailPage() {
           >
             {nav.prev ? (
               <Link
-                to={`/belajar/${doc.id}/${nav.prev.id}`}
-                aria-label={`Bagian sebelumnya: ${nav.prev.judul}`}
+                to={`/belajar/${nav.prev.docId}/${nav.prev.section.id}`}
+                aria-label={`Bagian sebelumnya: ${nav.prev.section.judul}`}
                 className="flex items-center gap-1.5 rounded-2xl border border-line bg-white p-3 shadow-soft transition-transform hover:-translate-y-px"
               >
                 <span aria-hidden="true" className="text-lg leading-none font-extrabold text-ink/60">
                   ‹
                 </span>
                 <span className="min-w-0 truncate text-sm font-extrabold">
-                  {nav.prev.judul}
+                  {nav.prev.section.judul}
                 </span>
               </Link>
             ) : (
@@ -175,12 +248,12 @@ export function SectionDetailPage() {
             )}
             {nav.next ? (
               <Link
-                to={`/belajar/${doc.id}/${nav.next.id}`}
-                aria-label={`Bagian berikutnya: ${nav.next.judul}`}
+                to={`/belajar/${nav.next.docId}/${nav.next.section.id}`}
+                aria-label={`Bagian berikutnya: ${nav.next.section.judul}`}
                 className="flex items-center justify-end gap-1.5 rounded-2xl border border-line bg-white p-3 text-right shadow-soft transition-transform hover:-translate-y-px"
               >
                 <span className="min-w-0 truncate text-sm font-extrabold">
-                  {nav.next.judul}
+                  {nav.next.section.judul}
                 </span>
                 <span aria-hidden="true" className="text-lg leading-none font-extrabold text-ink/60">
                   ›

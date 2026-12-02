@@ -5,13 +5,19 @@
  *
  * SUMBER (satu-satunya, resmi):
  *   Halaman publik "Daftar Formasi" SSCASN — https://sscasn.bkn.go.id/daftar-formasi/
- *   Halaman itu sendiri mengambil seluruh datanya dari satu endpoint JSON:
+ *   Halaman itu sendiri mengambil seluruh datanya dari satu endpoint JSON.
+ *   PERUBAHAN 1 Des 2026 18:47 WITA: endpoint lama
  *     GET https://api-rekrutmen.bkn.go.id/portal/api/spf
- *   (ditemukan dari bundle JS halaman tersebut, 26 Nov 2026; respons:
- *    { status, error: false, message, data: [...] } — seluruh event yang
- *    sedang tayang, tanpa paginasi; halaman resmi memfilternya di klien.
- *    Server menolak koneksi tanpa header mirip browser — skrip ini
- *    mengirim User-Agent + Origin + Referer situs SSCASN.)
+ *   kini menjawab 404; BKN pindah ke endpoint per-event:
+ *     GET https://api-rekrutmen.bkn.go.id/portal/api/spf/<event_id>
+ *   Skrip mencoba endpoint per-event dulu (event id bawaan di bawah,
+ *   bisa di-override lewat --event / ENV BKN_EVENT_ID), lalu jatuh
+ *   kembali ke endpoint lama bila masih hidup. Bila keduanya gagal:
+ *   keluar kode 2, tanpa menimpa data apa pun.
+ *   (Respons per-event bentuknya sama: { status, error: false,
+ *    message, data: [...] } — seluruh formasi event itu, tanpa
+ *    paginasi. Server menolak koneksi tanpa header mirip browser —
+ *    skrip ini mengirim User-Agent + Origin + Referer situs SSCASN.)
  *
  * CARA PAKAI:
  *   node fetch-formasi.mjs
@@ -27,6 +33,9 @@
  *     bekerja di atas struktur API asli. Hasil uji ditulis ke lokasi
  *     yang sama dengan mode normal (lihat --out-app); arahkan dengan
  *     --out-app bila tidak ingin menimpa data aplikasi.
+ *   node fetch-formasi.mjs --event <event_id>
+ *     Pakai event id lain untuk endpoint per-event (bawaan event CPNS
+ *     2026 di bawah; bisa juga lewat ENV BKN_EVENT_ID).
  *   node fetch-formasi.mjs --out-app <dir>
  *     Tentukan sendiri direktori data aplikasi (bawaan: bila skrip
  *     berada di <repo>/scripts/, <repo>/src/data; selain itu
@@ -72,7 +81,19 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const ENDPOINT = 'https://api-rekrutmen.bkn.go.id/portal/api/spf'
+/** Endpoint lama (seluruh event sekaligus). Per 1 Des 2026 18:47 WITA
+ * endpoint ini menjawab 404 — BKN pindah ke endpoint per-event
+ * (lihat header). Skrip mencoba endpoint per-event dulu, lalu jatuh
+ * kembali ke endpoint lama bila masih hidup. Bila keduanya gagal:
+ * keluar kode 2, tanpa menimpa data apa pun. */
+const ENDPOINT_LAMA = 'https://api-rekrutmen.bkn.go.id/portal/api/spf'
+const endpointEvent = (eventId) => `${ENDPOINT_LAMA}/${eventId}`
+/** Event CPNS 2026 yang aktif (diambil langsung 1 Des 2026 18:47 WITA:
+ * 22 instansi, 21.429 baris, kuota 132.498; arsip mentah di
+ * ~/workspace/cpns/formasi-2026/raw/spf-20261201-1847-event.json).
+ * Bisa di-override lewat argumen --event <id> atau ENV BKN_EVENT_ID. */
+const EVENT_ID_CPNS =
+  process.env.BKN_EVENT_ID ?? '01a1f6d0-b9de-7098-8ffc-ea929f5ad285'
 const DIR_ARSIP = path.join(homedir(), 'workspace', 'cpns', 'formasi-2026')
 const DIR_SCRIPT = path.dirname(fileURLToPath(import.meta.url))
 
@@ -857,36 +878,70 @@ function stempelWaktu(d = new Date()) {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`
 }
 
-async function ambilDariApi() {
-  const respons = await fetch(ENDPOINT, { headers: HEADER_BROWSER })
-  if (!respons.ok)
-    throw new Error(`HTTP ${respons.status} dari ${ENDPOINT}`)
-  const json = await respons.json()
-  if (!json || json.error !== false || !Array.isArray(json.data))
-    throw new Error(
-      `Bentuk respons tidak dikenal: ${JSON.stringify(json).slice(0, 200)}`,
-    )
-  return json.data
+/**
+ * Ambil data dari API BKN: coba endpoint per-event dulu, lalu jatuh
+ * kembali ke endpoint lama. Mengembalikan { data, sumber } dengan
+ * sumber = URL yang akhirnya dipakai. Bila keduanya gagal, lempar
+ * Error berkode keluar 2 (main() memakainya sebagai kode exit) —
+ * pemanggil tidak boleh menulis apa pun dalam keadaan ini.
+ */
+async function ambilDariApi(eventId) {
+  const percobaan = [
+    { label: `per-event ${eventId}`, url: endpointEvent(eventId) },
+    { label: 'lama (seluruh event)', url: ENDPOINT_LAMA },
+  ]
+  let gagalTerakhir = null
+  for (const { label, url } of percobaan) {
+    try {
+      const respons = await fetch(url, { headers: HEADER_BROWSER })
+      if (!respons.ok)
+        throw new Error(`HTTP ${respons.status} dari ${url}`)
+      const json = await respons.json()
+      if (!json || json.error !== false || !Array.isArray(json.data))
+        throw new Error(
+          `Bentuk respons tidak dikenal: ${JSON.stringify(json).slice(0, 200)}`,
+        )
+      console.log(`Endpoint dipakai: ${label} — ${url}`)
+      return { data: json.data, sumber: url }
+    } catch (e) {
+      console.log(
+        `Endpoint ${label} gagal: ${e.message} — mencoba berikutnya...`,
+      )
+      gagalTerakhir = e
+    }
+  }
+  const err = new Error(
+    `Semua endpoint BKN gagal (per-event + lama): ${
+      gagalTerakhir?.message ?? 'tidak diketahui'
+    }`,
+  )
+  err.kodeKeluar = 2
+  throw err
 }
 
 async function main() {
   const args = process.argv.slice(2)
   const idxUji = args.indexOf('--uji')
   const idxOut = args.indexOf('--out-app')
+  const idxEvent = args.indexOf('--event')
   const modeUji = idxUji !== -1
   const outAppArg = idxOut !== -1 ? args[idxOut + 1] : null
+  const eventId = idxEvent !== -1 ? args[idxEvent + 1] : EVENT_ID_CPNS
 
   mkdirSync(path.join(DIR_ARSIP, 'raw'), { recursive: true })
 
   let barisResmi
   let sumberLabel
+  let urlSumber = null
   if (modeUji) {
     const berkas = args[idxUji + 1]
     const json = JSON.parse(readFileSync(berkas, 'utf8'))
     barisResmi = Array.isArray(json) ? json : json.data
     sumberLabel = `mode uji dari berkas ${berkas}`
   } else {
-    barisResmi = await ambilDariApi()
+    const hasil = await ambilDariApi(eventId)
+    barisResmi = hasil.data
+    urlSumber = hasil.sumber
     const berkasMentah = path.join(
       DIR_ARSIP,
       'raw',
@@ -901,7 +956,7 @@ async function main() {
       ),
     )
     console.log(`Arsip mentah disimpan: ${berkasMentah}`)
-    sumberLabel = `API ${ENDPOINT}`
+    sumberLabel = `API ${urlSumber}`
   }
   console.log(
     `Sumber: ${sumberLabel} — ${barisResmi.length} baris resmi.`,
@@ -925,7 +980,7 @@ async function main() {
       JSON.stringify(
         {
           diambilPada: new Date().toISOString(),
-          sumber: ENDPOINT,
+          sumber: urlSumber ?? 'mode uji',
           status: 'DATA CPNS BELUM TERBIT di API SSCASN',
           kelompokTayang: kelompok,
           ekstrak,
@@ -992,7 +1047,7 @@ async function main() {
     JSON.stringify(
       {
         diambilPada: new Date().toISOString(),
-        sumber: ENDPOINT,
+        sumber: urlSumber ?? 'mode uji',
         status: modeUji
           ? 'MODE UJI — ekstrak dari seluruh baris berkas uji'
           : 'Data CPNS dari API SSCASN',
@@ -1040,5 +1095,7 @@ async function main() {
 
 main().catch((e) => {
   console.error(`GAGAL: ${e.message}`)
-  process.exit(1)
+  // kodeKeluar 2 = semua endpoint BKN gagal: keluar seperti "data belum
+  // terbit", tanpa menimpa data apa pun. Selain itu keluar 1.
+  process.exit(e.kodeKeluar ?? 1)
 })

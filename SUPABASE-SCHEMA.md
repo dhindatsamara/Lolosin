@@ -20,8 +20,8 @@ kode app yang sudah ada, bukan karangan.
 - Store lokal: key `lolosin:v1` (localStorage), tanggal aktivitas zona Asia/Makassar.
 - `TryoutRecord`: `date` (ISO), `mode` (`mini` | `full`), skor `twk`/`tiu`/`tkp`,
   `passed` (boolean), `correct` per seksi (opsional).
-- Passing grade asli: TWK 65, TIU 80, TKP 156. Skor maks: 150/175/225, total 550.
-- Mode mini: 30 soal, 27 menit, passing grade mini TWK 22 / TIU 23 / TKP 35.
+- Passing grade asli: TWK 65, TIU 80, TKP 166 (KepmenPANRB 674/2026). Skor maks: 150/175/225, total 550.
+- Mode mini: 30 soal, 27 menit, passing grade mini TWK 22 / TIU 23 / TKP 37.
 - Mode full (Simulasi CAT): 110 soal (TWK 30, TIU 35, TKP 45), 100 menit, +300 XP.
 - XP: drill benar +10, drill selesai +50, tryout selesai +100, simulasi +300,
   seksi materi dibaca +5. Level = floor(sqrt(xp/50)) + 1.

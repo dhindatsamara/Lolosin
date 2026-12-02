@@ -1,10 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type SVGProps,
+} from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Mascot } from '../components/Mascot'
 import { StickyBackButton } from '../components/belajar/StickyBackButton'
-import { ChevronRightIcon, InfoIcon } from '../components/icons'
+import {
+  BookIcon,
+  BriefcaseIcon,
+  ChevronRightIcon,
+  InfoIcon,
+  UsersIcon,
+} from '../components/icons'
 import {
   FORMASI_CONTOH,
   SSCASN_URL,
@@ -12,13 +26,13 @@ import {
   formatGajiSingkat,
   muatFormasi,
   type Formasi,
-  type JenisInstansi,
 } from '../data/formasi'
 
 const SEMUA = 'semua'
 
-/** Formasi per halaman (poin 5, v2.5): 34 formasi contoh jadi 2 halaman. */
-const PER_HALAMAN = 18
+/** Formasi per halaman: 20 (v2.26), kelipatan 4 supaya grid
+ * 4 kolom selalu penuh barisnya, tidak ada baris sisa 2. */
+const PER_HALAMAN = 20
 
 /** Batas formasi yang bisa dibandingkan sekaligus (v2.18). */
 const MAKS_BANDING = 4
@@ -83,46 +97,10 @@ function nomorHalamanTampil(
   return hasil
 }
 
-/** Jadwal ringkas CPNS 2026 dari surat BKN yang beredar (lihat
- * catatan sumber di kartu Sekilas Info pada halaman ini). */
-const JADWAL_CPNS_2026 = [
-  { tahap: 'Pendaftaran', waktu: '27 Nov - 21 Des 2026' },
-  { tahap: 'Seleksi administrasi', waktu: 'sampai 4 Jan 2027' },
-  { tahap: 'SKD', waktu: '2 - 21 Feb 2027' },
-  { tahap: 'SKB CAT', waktu: '30 Mar - 6 Apr 2027' },
-  { tahap: 'SKB Non CAT', waktu: '3 - 12 Apr 2027' },
-  { tahap: 'Pengumuman final', waktu: '15 - 20 Apr 2027' },
-  { tahap: 'Pengisian DRH', waktu: '3 - 17 Mei 2027' },
-  { tahap: 'Usul penetapan NIP', waktu: '8 - 22 Mei 2027' },
-] as const
-
-/** 24 instansi pada lampiran surat BKN yang sama. */
-const INSTANSI_CPNS_2026 = [
-  'Kemdiktisaintek',
-  'Kemdikdasmen',
-  'Kemenkes',
-  'Kemenag',
-  'Kementerian Kehutanan',
-  'BPKP',
-  'Kementerian Koperasi',
-  'Badan Gizi Nasional',
-  'Mahkamah Agung',
-  'Kemenpora',
-  'Kejaksaan Agung',
-  'BPS',
-  'BPK',
-  'Kementerian Kelautan dan Perikanan',
-  'Kementerian Hukum',
-  'Kementerian Imigrasi dan Pemasyarakatan',
-  'Kementerian HAM',
-  'BIN',
-  'Kementerian Kependudukan dan Pembangunan Keluarga',
-  'Kemenlu',
-  'Kemenkeu',
-  'Kementerian Pertanian',
-  'BSSN',
-  'Polri',
-] as const
+/** Data jadwal seleksi + daftar instansi CPNS 2026 pindah ke
+ * data/info-cpns.ts (v2.26 revisi 1): halaman Formasi tidak
+ * lagi menampilkannya; halaman Info CPNS (v2.27) yang
+ * mengimpornya dari sana. */
 
 interface InfoGrupFormasi {
   /** Jumlah prodi berbeda yang diterima formasi ini. */
@@ -152,6 +130,53 @@ function infoFormasi(f: Formasi): InfoGrupFormasi {
 /** Format rasio: maksimal dua angka di belakang koma. */
 function formatRasio(rasio: number): string {
   return rasio.toLocaleString('id-ID', { maximumFractionDigits: 2 })
+}
+
+/* ------------------------------------------------------------------ */
+/* Jenis formasi (v2.26): nilai mentah dari data resmi (enumerasi    */
+/* chunk data riil 1 Des 2026, 20.200 baris: "UMUM" 19.141,           */
+/* "PUTRA/PUTRI PAPUA" 587, "PENYANDANG DISABILITAS" 357,             */
+/* "LULUSAN TERBAIK" 115). Nilai dinormalkan ke kunci kelompok        */
+/* supaya varian ejaan (mis. dengan atau tanpa garis miring)          */
+/* tersaring sebagai satu pilihan, lalu diberi label ramah.           */
+/* ------------------------------------------------------------------ */
+
+/** Kunci kelompok jenis formasi dari nilai mentah data. Baris
+ * tanpa jenis formasi (data contoh) dianggap kelompok umum. */
+function kunciJenisFormasi(mentah?: string | null): string {
+  const bersih = (mentah ?? '').trim().toUpperCase().replace(/\s+/g, ' ')
+  if (bersih === '' || bersih === 'UMUM') return 'UMUM'
+  if (bersih === 'LULUSAN TERBAIK') return 'LULUSAN TERBAIK'
+  if (bersih === 'DISABILITAS' || bersih === 'PENYANDANG DISABILITAS')
+    return 'DISABILITAS'
+  if (
+    bersih === 'PAPUA' ||
+    bersih === 'PUTRA/PUTRI PAPUA' ||
+    bersih === 'PUTRA PUTRI PAPUA' ||
+    bersih.startsWith('PUTRA/PUTRI PAPUA')
+  )
+    return 'PAPUA'
+  return bersih
+}
+
+/** Label ramah per kunci kelompok jenis formasi. Kunci di luar
+ * peta diberi label Title Case dari nilai mentahnya. */
+function labelJenisFormasi(mentah?: string | null): string {
+  const kunci = kunciJenisFormasi(mentah)
+  switch (kunci) {
+    case 'UMUM':
+      return 'Umum'
+    case 'LULUSAN TERBAIK':
+      return 'Cum laude (Lulusan Terbaik)'
+    case 'DISABILITAS':
+      return 'Disabilitas'
+    case 'PAPUA':
+      return 'Putra/Putri Papua'
+    default:
+      return kunci
+        .toLowerCase()
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -253,10 +278,27 @@ const TEKS_JALUR_KARIR: Record<'ahli' | 'keterampilan', string> = {
 interface ProfilFilterFormasi {
   jurusan: string[]
   instansi: string
-  provinsi: string
-  jenis: string
+  /** Multi-pilih wilayah (v2.26 perluasan): daftar provinsi. */
+  provinsi: string[]
+  /** Multi-pilih jenis instansi: 'pusat' dan/atau 'daerah'. */
+  jenis: string[]
+  /** Multi-pilih jenis formasi: kunci kelompok dari
+   * kunciJenisFormasi. */
+  jenisFormasi: string[]
   urutan: string
   gajiMin: number
+}
+
+/** Normalisasi satu field profil jadi daftar string. Profil lama
+ * (v2.18 dan v2.26 awal) menyimpan provinsi/jenis/jenisFormasi
+ * sebagai string tunggal atau penanda SEMUA; bentuk lama itu tetap
+ * dibaca supaya profil simpanan pengguna tidak hilang. */
+function profilJadiDaftar(nilai: unknown): string[] {
+  if (Array.isArray(nilai))
+    return nilai.filter((x): x is string => typeof x === 'string')
+  if (typeof nilai === 'string' && nilai !== '' && nilai !== SEMUA)
+    return [nilai]
+  return []
 }
 
 function bacaProfilTersimpan(): ProfilFilterFormasi | null {
@@ -270,8 +312,9 @@ function bacaProfilTersimpan(): ProfilFilterFormasi | null {
         (j): j is string => typeof j === 'string',
       ),
       instansi: typeof data.instansi === 'string' ? data.instansi : SEMUA,
-      provinsi: typeof data.provinsi === 'string' ? data.provinsi : SEMUA,
-      jenis: typeof data.jenis === 'string' ? data.jenis : SEMUA,
+      provinsi: profilJadiDaftar(data.provinsi),
+      jenis: profilJadiDaftar(data.jenis),
+      jenisFormasi: profilJadiDaftar(data.jenisFormasi),
       urutan: typeof data.urutan === 'string' ? data.urutan : 'bawaan',
       gajiMin: typeof data.gajiMin === 'number' ? data.gajiMin : 0,
     }
@@ -392,6 +435,7 @@ function KartuFormasi({
   terpilihBanding,
   bandingPenuh,
   onToggleBanding,
+  onBukaDetail,
 }: {
   formasi: Formasi
   infoGrup?: InfoGrupFormasi
@@ -399,149 +443,460 @@ function KartuFormasi({
   /** true bila sudah 4 formasi terpilih dan kartu ini belum terpilih. */
   bandingPenuh: boolean
   onToggleBanding: (f: Formasi) => void
+  /** v2.26: detail lengkap formasi dibuka sebagai modal pop-up. */
+  onBukaDetail: (f: Formasi) => void
 }) {
-  const [bukaKarir, setBukaKarir] = useState(false)
-  const karir = infoKarir(formasi)
+  const kunciJalur = kunciJenisFormasi(formasi.jenisFormasi)
   return (
-    <article className="flex h-full flex-col rounded-2xl border border-line bg-white p-3.5 shadow-soft">
-      <span className="flex flex-wrap items-center gap-1.5">
-        <Badge tone={formasi.jenisInstansi === 'pusat' ? 'green' : 'amber'}>
-          {formasi.jenisInstansi === 'pusat'
-            ? 'Instansi pusat'
-            : 'Instansi daerah'}
-        </Badge>
-        <Badge tone="neutral">{formasi.provinsi}</Badge>
-        {formasi.jenisFormasi &&
-          formasi.jenisFormasi.toUpperCase() !== 'UMUM' && (
-            <Badge tone="amber">Khusus: {formasi.jenisFormasi}</Badge>
+    <article
+      onClick={() => onBukaDetail(formasi)}
+      className="flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-soft transition hover:border-primary-300"
+    >
+      {/* Strip aksen atas seperti kartu materi: hijau untuk instansi
+          pusat, amber untuk instansi daerah. */}
+      <span
+        aria-hidden="true"
+        className={
+          formasi.jenisInstansi === 'pusat'
+            ? 'h-1.5 bg-primary-600'
+            : 'h-1.5 bg-accent-500'
+        }
+      />
+      <div className="flex flex-1 flex-col p-3.5">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Badge tone={formasi.jenisInstansi === 'pusat' ? 'green' : 'amber'}>
+            {formasi.jenisInstansi === 'pusat'
+              ? 'Instansi pusat'
+              : 'Instansi daerah'}
+          </Badge>
+          <Badge tone="neutral">{formasi.provinsi}</Badge>
+          {kunciJalur !== 'UMUM' && (
+            <Badge tone="amber">
+              Khusus: {labelJenisFormasi(formasi.jenisFormasi)}
+            </Badge>
           )}
-      </span>
-      <span className="mt-2 font-display text-base leading-snug font-extrabold">
-        {formasi.jabatan}
-      </span>
-      <span className="mt-0.5 text-xs leading-snug font-semibold text-ink/70">
-        {formasi.instansi}
-      </span>
-      <span className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-dashed border-line pt-2.5 text-xs">
-        <span>
-          <span className="block text-[11px] font-semibold text-ink/50">
-            Formasi
-          </span>
-          <span className="font-bold">
-            {formasi.kuota.toLocaleString('id-ID')} formasi
-          </span>
         </span>
-        <span>
-          <span className="block text-[11px] font-semibold text-ink/50">
-            Lokasi
-          </span>
-          <span className="font-bold">{formasi.kotaKab}</span>
+        <span className="mt-2 font-display text-base leading-snug font-extrabold">
+          {formasi.jabatan}
         </span>
-        <span>
-          <span className="block text-[11px] font-semibold text-ink/50">
-            Pendidikan
-          </span>
-          <span className="font-bold">{formasi.kualifikasi.join(', ')}</span>
+        <span className="mt-0.5 text-xs leading-snug font-semibold text-ink/70">
+          {formasi.instansi}
         </span>
-        <span>
-          <span className="block text-[11px] font-semibold text-ink/50">
-            Gaji
-          </span>
-          <span className="font-bold">{teksGaji(formasi)}</span>
-        </span>
-        <span>
-          <span className="block text-[11px] font-semibold text-ink/50">
-            Rasio kuota/prodi
-          </span>
-          <span className="font-bold">
-            {infoGrup == null
-              ? '-'
-              : infoGrup.semuaJurusan
-                ? 'Semua jurusan'
-                : `${formatRasio(infoGrup.rasio ?? 0)} per prodi`}
-          </span>
-          {infoGrup != null && !infoGrup.semuaJurusan && (
-            <span className="block text-[11px] font-medium text-ink/50">
-              dari {infoGrup.jumlahProdi} prodi diterima
+        <span className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-dashed border-line pt-2.5 text-xs">
+          <span>
+            <span className="block text-[11px] font-semibold text-ink/50">
+              Kuota
             </span>
-          )}
-        </span>
-        <span>
-          <span className="block text-[11px] font-semibold text-ink/50">
-            Golongan awal
+            <span className="font-bold">
+              {formasi.kuota.toLocaleString('id-ID')} formasi
+            </span>
           </span>
-          <span className="font-bold">
-            {karir.golongan ?? 'Ikuti jenjang pelamar'}
+          <span>
+            <span className="block text-[11px] font-semibold text-ink/50">
+              Lokasi
+            </span>
+            <span className="font-bold">{formasi.kotaKab}</span>
+          </span>
+          <span>
+            <span className="block text-[11px] font-semibold text-ink/50">
+              Gaji
+            </span>
+            <span className="font-bold">{teksGaji(formasi)}</span>
+          </span>
+          <span>
+            <span className="block text-[11px] font-semibold text-ink/50">
+              Rasio kuota/prodi
+            </span>
+            <span className="font-bold">
+              {infoGrup == null
+                ? '-'
+                : infoGrup.semuaJurusan
+                  ? 'Semua jurusan'
+                  : `${formatRasio(infoGrup.rasio ?? 0)} per prodi`}
+            </span>
           </span>
         </span>
-      </span>
-
-      {/* Lipatan prospek karir (v2.18). */}
-      {bukaKarir && (
-        <div className="mt-2.5 rounded-xl bg-primary-50 p-3 text-xs leading-relaxed font-medium text-ink/80">
-          <p>
-            <span className="font-extrabold text-ink">Golongan awal: </span>
-            {karir.golongan
-              ? `${karir.golongan}, dari kualifikasi tertinggi ${karir.jenjang} yang diterima formasi ini.`
-              : 'mengikuti jenjang pendidikan yang kamu pakai untuk melamar.'}
-          </p>
-          <p className="mt-1.5">
-            <span className="font-extrabold text-ink">Jalur karir: </span>
-            {karir.jalur
-              ? TEKS_JALUR_KARIR[karir.jalur]
-              : 'Puncak karir mengikuti ketentuan jabatan fungsionalnya.'}
-          </p>
-          <p className="mt-1.5 text-ink/60">
-            Gambaran umum berdasarkan PermenPANRB No. 1 Tahun 2023
-            tentang Jabatan Fungsional dan ketentuan golongan awal PP
-            No. 5 Tahun 2024. Bukan janji penempatan atau pangkat;
-            ketentuan pastinya ada di pengumuman resmi instansi.
-          </p>
-        </div>
-      )}
-
-      <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2.5">
-        <a
-          href={SSCASN_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 text-xs font-extrabold text-primary-700 underline-offset-2 hover:underline"
-        >
-          Pengumuman resmi &amp; batas waktu di SSCASN
-          <ChevronRightIcon width={14} height={14} />
-        </a>
-      </span>
-      <span className="mt-2 flex flex-wrap gap-2 border-t border-dashed border-line pt-2.5">
-        <button
-          type="button"
-          aria-pressed={terpilihBanding}
-          disabled={!terpilihBanding && bandingPenuh}
-          onClick={() => onToggleBanding(formasi)}
-          className={
-            terpilihBanding
-              ? 'min-h-[48px] flex-1 rounded-xl bg-primary-600 px-3 py-2 text-xs font-extrabold text-white'
-              : 'min-h-[48px] flex-1 rounded-xl border border-primary-600 px-3 py-2 text-xs font-extrabold text-primary-700 disabled:cursor-not-allowed disabled:border-line disabled:text-ink/40'
-          }
-        >
-          {terpilihBanding
-            ? 'Masuk perbandingan'
-            : bandingPenuh
-              ? 'Bandingkan (penuh)'
-              : '+ Bandingkan'}
-        </button>
-        <button
-          type="button"
-          aria-expanded={bukaKarir}
-          onClick={() => setBukaKarir((b) => !b)}
-          className="min-h-[48px] flex-1 rounded-xl border border-line px-3 py-2 text-xs font-extrabold text-ink/70 hover:border-primary-300 hover:text-primary-700"
-        >
-          {bukaKarir ? 'Tutup prospek karir' : 'Prospek karir'}
-        </button>
-      </span>
+        <span className="mt-auto flex flex-wrap gap-2 border-t border-dashed border-line pt-2.5">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onBukaDetail(formasi)
+            }}
+            aria-label={`Lihat detail ${formasi.jabatan} di ${formasi.instansi}`}
+            className="min-h-[48px] flex-1 rounded-xl bg-primary-600 px-3 py-2 text-xs font-extrabold text-white"
+          >
+            Lihat detail
+          </button>
+          <button
+            type="button"
+            aria-pressed={terpilihBanding}
+            disabled={!terpilihBanding && bandingPenuh}
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleBanding(formasi)
+            }}
+            className={
+              terpilihBanding
+                ? 'min-h-[48px] flex-1 rounded-xl bg-primary-800 px-3 py-2 text-xs font-extrabold text-white'
+                : 'min-h-[48px] flex-1 rounded-xl border border-primary-600 px-3 py-2 text-xs font-extrabold text-primary-700 disabled:cursor-not-allowed disabled:border-line disabled:text-ink/40'
+            }
+          >
+            {terpilihBanding
+              ? 'Masuk perbandingan'
+              : bandingPenuh
+                ? 'Bandingkan (penuh)'
+                : '+ Bandingkan'}
+          </button>
+        </span>
+      </div>
     </article>
   )
 }
 
+/* ------------------------------------------------------------------ */
+/* Detail formasi (v2.26): pop-up modal berisi seluruh rincian satu   */
+/* formasi, mengikuti pola modal perbandingan: backdrop menutup,      */
+/* tombol tutup >=48px, isi bisa di-scroll. Kualifikasi lengkap,      */
+/* lokasi lengkap, rasio + penjelasannya, dan panel prospek karir     */
+/* (pindahan dari lipatan kartu v2.18) tinggal di sini, supaya daftar */
+/* hasil bersih dan tidak penuh.                                      */
+/* ------------------------------------------------------------------ */
+
+/** Ikon garis kecil pola aplikasi (24 viewBox, stroke 2) untuk
+ * kepala sub-bagian modal detail: pin lokasi, uang, dan grafik. */
+function IkonPin(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+      <circle cx="12" cy="10" r="3" />
+    </svg>
+  )
+}
+
+function IkonUang(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <rect width="20" height="12" x="2" y="6" rx="2" />
+      <circle cx="12" cy="12" r="2" />
+      <path d="M6 12h.01M18 12h.01" />
+    </svg>
+  )
+}
+
+function IkonGrafik(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      <path d="M3 3v18h18" />
+      <path d="M18 17V9" />
+      <path d="M13 17V5" />
+      <path d="M8 17v-3" />
+    </svg>
+  )
+}
+
+/** Kepala sub-bagian modal detail (revisi 1): ikon kecil dalam
+ * cakram beraksen warna berbeda per bagian + label tebal, mengikuti
+ * bahasa kartu aplikasi. */
+function KepalaBagianModal({
+  ikon,
+  kelasIkon,
+  judul,
+}: {
+  ikon: ReactNode
+  kelasIkon: string
+  judul: string
+}) {
+  return (
+    <h3 className="flex items-center gap-2 text-sm font-extrabold">
+      <span
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${kelasIkon}`}
+      >
+        {ikon}
+      </span>
+      {judul}
+    </h3>
+  )
+}
+
+function ModalDetailFormasi({
+  formasi,
+  terpilihBanding,
+  bandingPenuh,
+  onToggleBanding,
+  onTutup,
+}: {
+  formasi: Formasi
+  terpilihBanding: boolean
+  bandingPenuh: boolean
+  onToggleBanding: (f: Formasi) => void
+  onTutup: () => void
+}) {
+  const info = infoFormasi(formasi)
+  const karir = infoKarir(formasi)
+  const kunciJalur = kunciJenisFormasi(formasi.jenisFormasi)
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Detail formasi ${formasi.jabatan}`}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-0 sm:items-center sm:p-4"
+      onClick={onTutup}
+    >
+      <div
+        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-white shadow-soft sm:rounded-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span
+          aria-hidden="true"
+          className={
+            formasi.jenisInstansi === 'pusat'
+              ? 'block h-1.5 bg-primary-600'
+              : 'block h-1.5 bg-accent-500'
+          }
+        />
+        <div className="flex flex-col gap-5 p-4 sm:p-6">
+          {/* Kepala modal (revisi 1): Osi kecil mendampingi judul
+              jabatan yang besar, instansi tepat di bawahnya. */}
+          <div className="flex items-start gap-3">
+            <Mascot mood="semangat" size={44} className="mt-1 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-1.5">
+                <Badge
+                  tone={formasi.jenisInstansi === 'pusat' ? 'green' : 'amber'}
+                >
+                  {formasi.jenisInstansi === 'pusat'
+                    ? 'Instansi pusat'
+                    : 'Instansi daerah'}
+                </Badge>
+                <Badge tone="neutral">{formasi.provinsi}</Badge>
+                {kunciJalur !== 'UMUM' && (
+                  <Badge tone="amber">
+                    Khusus: {labelJenisFormasi(formasi.jenisFormasi)}
+                  </Badge>
+                )}
+              </span>
+              <h2 className="mt-2 font-display text-2xl leading-tight font-extrabold">
+                {formasi.jabatan}
+              </h2>
+              <p className="mt-1 text-sm font-semibold text-ink/70">
+                {formasi.instansi}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onTutup}
+              aria-label="Tutup detail formasi"
+              className="min-h-[48px] shrink-0 rounded-xl border border-line px-3 py-2 text-sm font-extrabold text-ink/70 hover:border-primary-300 hover:text-primary-700"
+            >
+              Tutup
+            </button>
+          </div>
+
+          {/* Sorotan angka: kuota dan rasio sebagai chip besar yang
+              gampang dipindai, jenis formasi ikut di chip kuota. */}
+          <section>
+            <KepalaBagianModal
+              ikon={<UsersIcon width={15} height={15} />}
+              kelasIkon="bg-primary-100 text-primary-700"
+              judul="Kuota dan jenis formasi"
+            />
+            <div className="mt-2.5 grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-primary-100 bg-primary-50 p-3.5">
+                <span className="block text-[11px] font-extrabold tracking-wide text-primary-700 uppercase">
+                  Kuota
+                </span>
+                <span className="mt-1 block font-display text-2xl leading-none font-extrabold text-primary-900">
+                  {formasi.kuota.toLocaleString('id-ID')} formasi
+                </span>
+                <span className="mt-1.5 block text-xs font-semibold text-ink/60">
+                  Jenis formasi: {labelJenisFormasi(formasi.jenisFormasi)}
+                </span>
+              </div>
+              <div className="rounded-xl border border-accent-200 bg-accent-50 p-3.5">
+                <span className="block text-[11px] font-extrabold tracking-wide text-accent-700 uppercase">
+                  Rasio kuota/prodi
+                </span>
+                <span className="mt-1 block font-display text-2xl leading-none font-extrabold">
+                  {info.semuaJurusan
+                    ? 'Semua jurusan'
+                    : `${formatRasio(info.rasio ?? 0)} per prodi`}
+                </span>
+                <span className="mt-1.5 block text-xs font-semibold text-ink/60">
+                  {info.semuaJurusan
+                    ? 'Terbuka untuk semua jurusan'
+                    : `dari ${info.jumlahProdi} prodi yang diterima`}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* Gaji sebagai panel sorotan hijau muda. */}
+          <section>
+            <KepalaBagianModal
+              ikon={<IkonUang width={15} height={15} />}
+              kelasIkon="bg-primary-100 text-primary-700"
+              judul="Gaji resmi"
+            />
+            <div className="mt-2.5 rounded-xl bg-primary-50 p-4">
+              <span className="block font-display text-lg leading-snug font-extrabold text-primary-900">
+                {formasi.gajiMin != null && formasi.gajiMax != null
+                  ? `${formatGajiLengkap(formasi.gajiMin)} - ${formatGajiLengkap(formasi.gajiMax)} per bulan`
+                  : teksGaji(formasi)}
+              </span>
+              <span className="mt-1 block text-xs font-semibold text-ink/60">
+                Rentang penghasilan resmi dari SSCASN.
+              </span>
+            </div>
+          </section>
+
+          <section>
+            <KepalaBagianModal
+              ikon={<IkonPin width={15} height={15} />}
+              kelasIkon="bg-twk-soft text-twk"
+              judul="Lokasi penempatan"
+            />
+            <dl className="mt-2.5 grid gap-2.5 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs font-semibold text-ink/50">
+                  Unit penempatan
+                </dt>
+                <dd className="font-bold">{formasi.unitPenempatan}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold text-ink/50">
+                  Lokasi lengkap
+                </dt>
+                <dd className="font-bold">
+                  {formasi.kotaKab}, {formasi.provinsi}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section>
+            <KepalaBagianModal
+              ikon={<BookIcon width={15} height={15} />}
+              kelasIkon="bg-tiu-soft text-tiu"
+              judul={`Kualifikasi yang diterima (${formasi.kualifikasi.length})`}
+            />
+            <ul className="mt-2.5 flex flex-wrap gap-1.5">
+              {formasi.kualifikasi.map((k) => (
+                <li key={k}>
+                  <Badge tone="green" className="px-3 py-1 text-[13px]">
+                    {k}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section>
+            <KepalaBagianModal
+              ikon={<IkonGrafik width={15} height={15} />}
+              kelasIkon="bg-accent-100 text-accent-700"
+              judul="Rasio kuota/prodi"
+            />
+            <p className="mt-2 text-sm leading-relaxed text-ink/60">
+              Rasio kuota/prodi = kuota formasi dibagi jumlah prodi yang
+              diterima formasi itu
+              {info.semuaJurusan
+                ? '. Formasi ini terbuka untuk semua jurusan, jadi rasionya tidak dihitung per prodi.'
+                : `, di sini dari ${info.jumlahProdi} prodi yang diterima.`}{' '}
+              Ini perkiraan kasar untuk membandingkan formasi, bukan
+              jaminan lolos, karena jumlah peminat tiap prodi tidak sama.
+            </p>
+          </section>
+
+          {/* Prospek karir (v2.18, pindah ke modal di v2.26). */}
+          <section className="rounded-xl bg-primary-50 p-4 text-sm leading-relaxed font-medium text-ink/80">
+            <KepalaBagianModal
+              ikon={<BriefcaseIcon width={15} height={15} />}
+              kelasIkon="bg-tkp-soft text-tkp"
+              judul="Prospek karir"
+            />
+            <p className="mt-2">
+              <span className="font-extrabold text-ink">
+                Golongan awal:{' '}
+              </span>
+              {karir.golongan
+                ? `${karir.golongan}, dari kualifikasi tertinggi ${karir.jenjang} yang diterima formasi ini.`
+                : 'mengikuti jenjang pendidikan yang kamu pakai untuk melamar.'}
+            </p>
+            <p className="mt-1.5">
+              <span className="font-extrabold text-ink">Jalur karir: </span>
+              {karir.jalur
+                ? TEKS_JALUR_KARIR[karir.jalur]
+                : 'Puncak karir mengikuti ketentuan jabatan fungsionalnya.'}
+            </p>
+            <p className="mt-1.5 text-ink/60">
+              Gambaran umum berdasarkan PermenPANRB No. 1 Tahun 2023
+              tentang Jabatan Fungsional dan ketentuan golongan awal PP
+              No. 5 Tahun 2024. Bukan janji penempatan atau pangkat;
+              ketentuan pastinya ada di pengumuman resmi instansi.
+            </p>
+          </section>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              aria-pressed={terpilihBanding}
+              disabled={!terpilihBanding && bandingPenuh}
+              onClick={() => onToggleBanding(formasi)}
+              className={
+                terpilihBanding
+                  ? 'min-h-[48px] flex-1 rounded-xl bg-primary-800 px-3 py-2 text-sm font-extrabold text-white'
+                  : 'min-h-[48px] flex-1 rounded-xl border border-primary-600 px-3 py-2 text-sm font-extrabold text-primary-700 disabled:cursor-not-allowed disabled:border-line disabled:text-ink/40'
+              }
+            >
+              {terpilihBanding
+                ? 'Masuk perbandingan'
+                : bandingPenuh
+                  ? 'Bandingkan (penuh)'
+                  : '+ Bandingkan formasi ini'}
+            </button>
+            <a
+              href={SSCASN_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-1 rounded-xl border border-line px-3 py-2 text-sm font-extrabold text-primary-700 hover:border-primary-300"
+            >
+              Pengumuman resmi &amp; batas waktu di SSCASN
+              <ChevronRightIcon width={14} height={14} />
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 /* ------------------------------------------------------------------ */
 /* Bandingkan formasi (v2.18): sampai 4 formasi disandingkan dalam    */
 /* satu tabel. Barisnya atribut, kolomnya formasi.                    */
@@ -569,7 +924,10 @@ const BARIS_BANDING: {
     },
   },
   { label: 'Gaji resmi', nilai: (f) => teksGaji(f) },
-  { label: 'Jenis formasi', nilai: (f) => f.jenisFormasi ?? 'Umum' },
+  {
+    label: 'Jenis formasi',
+    nilai: (f) => labelJenisFormasi(f.jenisFormasi),
+  },
   {
     label: 'Kualifikasi',
     nilai: (f) =>
@@ -680,332 +1038,378 @@ function ModalBandingkan({
 }
 
 /* ------------------------------------------------------------------ */
-/* Tab Dokumen & Panduan (v2.18): pusat dokumen resmi, penjelasan     */
-/* cara membaca gaji, dan aturan khusus. Semua tautan dokumen         */
-/* mengarah keluar ke situs resminya; tidak ada PDF agregator yang    */
-/* di-host di sini.                                                   */
+/* Panel multi-pilih bersama (v2.26 perluasan): satu pola kontrol     */
+/* untuk semua kolom filter yang bisa memilih banyak nilai: tombol    */
+/* pemicu menampilkan ringkasan pilihan, panel berisi kotak cari +    */
+/* daftar centang + tombol Bersihkan/Selesai, menutup saat klik di    */
+/* luar. Dipakai wilayah, jurusan, jenis instansi, dan jenis formasi. */
 /* ------------------------------------------------------------------ */
 
-const DOKUMEN_RESAMI: {
-  nama: string
-  keterangan: string
-  url: string
-  domain: string
-}[] = [
-  {
-    nama: 'KepmenPANRB No. 674 Tahun 2026',
-    keterangan:
-      'Mekanisme seleksi pengadaan PNS dan nilai ambang batas SKD Tahun Anggaran 2026. Cari dokumennya di JDIH Kementerian PANRB.',
-    url: 'https://jdih.menpan.go.id',
-    domain: 'jdih.menpan.go.id',
-  },
-  {
-    nama: 'Surat Kepala BKN No. 7758/B-KS.04.01/SD/K/2026',
-    keterangan:
-      'Jadwal seleksi pengadaan CPNS Tahun Anggaran 2026. Linimasa resminya tampil di beranda portal SSCASN.',
-    url: 'https://sscasn.bkn.go.id',
-    domain: 'sscasn.bkn.go.id',
-  },
-  {
-    nama: 'Daftar Formasi SSCASN',
-    keterangan:
-      'Daftar formasi resmi yang bisa dilamar, langsung dari portal SSCASN BKN.',
-    url: 'https://sscasn.bkn.go.id/daftar-formasi/',
-    domain: 'sscasn.bkn.go.id',
-  },
-  {
-    nama: 'Portal Rekrutmen ASN BPK',
-    keterangan:
-      'Pengumuman dan lampiran formasi CPNS Badan Pemeriksa Keuangan di portal rekrutmen resminya.',
-    url: 'https://rekrutmen-asn.bpk.go.id',
-    domain: 'rekrutmen-asn.bpk.go.id',
-  },
-  {
-    nama: 'Portal Rekrutmen BPKP',
-    keterangan:
-      'Pengumuman dan lampiran formasi CPNS Badan Pengawasan Keuangan dan Pembangunan di portal rekrutmen resminya.',
-    url: 'https://rekrutmen.bpkp.go.id',
-    domain: 'rekrutmen.bpkp.go.id',
-  },
-]
+interface OpsiMulti {
+  nilai: string
+  label: string
+}
 
-/** Ilustrasi komponen gaji S1 lajang (v2.18), dihitung dari angka
- * peraturan pada daftar di BagianDokumen: gaji pokok III/a masa
- * kerja 0 Rp2.785.700 (PP 5/2024), uang makan golongan III
- * Rp37.000 per hari (PMK 32/2025) dengan asumsi 20 hari masuk,
- * tunjangan beras 1 orang x 10 kg x Rp7.242, tanpa tunjangan
- * keluarga. Subtotal 2.785.700 + 740.000 + 72.420 = 3.598.120;
- * ditambah contoh tunjangan kinerja standar kelas 8 Rp4.595.150
- * menjadi 8.193.270. */
-const ILUSTRASI_GAJI_S1: { komponen: string; nilai: number | null }[] = [
-  { komponen: 'Gaji pokok golongan III/a (masa kerja 0)', nilai: 2785700 },
-  { komponen: 'Uang makan, 20 hari masuk x Rp37.000', nilai: 740000 },
-  { komponen: 'Tunjangan beras, 1 orang x 10 kg x Rp7.242', nilai: 72420 },
-  { komponen: 'Tunjangan keluarga (lajang, belum ada)', nilai: 0 },
-]
+function PanelMultiPilih({
+  id,
+  opsi,
+  terpilih,
+  onUbah,
+  teksSemua,
+  satuan,
+  placeholderCari,
+}: {
+  id: string
+  opsi: OpsiMulti[]
+  terpilih: string[]
+  onUbah: (next: string[]) => void
+  /** Teks tombol saat belum ada pilihan, mis. "Semua provinsi". */
+  teksSemua: string
+  /** Kata satuan untuk ringkasan banyak, mis. "provinsi". */
+  satuan: string
+  placeholderCari: string
+}) {
+  const [buka, setBuka] = useState(false)
+  const [kata, setKata] = useState('')
+  const wadahRef = useRef<HTMLDivElement>(null)
 
-function BagianDokumen() {
-  const [bukaGaji, setBukaGaji] = useState(false)
-  const subtotalIlustrasi = ILUSTRASI_GAJI_S1.reduce(
-    (a, b) => a + (b.nilai ?? 0),
-    0,
-  )
+  /** Menutup panel sekaligus membersihkan kata cari, supaya panel
+   * selalu dibuka dalam keadaan bersih dan tidak ada opsi yang
+   * tersembunyi sisa pencarian sebelumnya. */
+  function tutupPanel() {
+    setBuka(false)
+    setKata('')
+  }
+
+  // Panel tertutup bila pengguna mengklik di luar panel.
+  useEffect(() => {
+    if (!buka) return
+    function onKlikDokumen(e: MouseEvent) {
+      if (
+        wadahRef.current &&
+        !wadahRef.current.contains(e.target as Node)
+      ) {
+        tutupPanel()
+      }
+    }
+    document.addEventListener('mousedown', onKlikDokumen)
+    return () => document.removeEventListener('mousedown', onKlikDokumen)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buka])
+
+  const bersih = kata.trim().toLowerCase()
+  const tampil = bersih
+    ? opsi.filter((o) => o.label.toLowerCase().includes(bersih))
+    : opsi
+  const ringkasan =
+    terpilih.length === 0
+      ? teksSemua
+      : terpilih.length === 1
+        ? (opsi.find((o) => o.nilai === terpilih[0])?.label ?? terpilih[0])
+        : `${terpilih.length} ${satuan} dipilih`
+
+  function toggle(nilai: string) {
+    onUbah(
+      terpilih.includes(nilai)
+        ? terpilih.filter((x) => x !== nilai)
+        : [...terpilih, nilai],
+    )
+  }
+
   return (
-    <div className="flex flex-col gap-5">
-      {/* Pusat dokumen: tautan keluar ke situs resmi saja. */}
-      <Card className="p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="green">Dokumen resmi</Badge>
-          <span className="font-display text-base font-extrabold">
-            Pusat dokumen
-          </span>
-        </div>
-        <p className="mt-2 text-sm leading-relaxed font-medium text-ink/70">
-          Dokumen dan pengumuman di bawah dibuka di situs resminya.
-          Lolosin tidak menyimpan salinan PDF dari situs lain, jadi
-          yang kamu baca selalu versi resmi instansi penerbitnya.
-        </p>
-        <ul className="mt-3 flex flex-col gap-2.5">
-          {DOKUMEN_RESAMI.map((d) => (
-            <li
-              key={d.nama}
-              className="rounded-xl border border-line p-3.5"
-            >
-              <a
-                href={d.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-[48px] flex-wrap items-center gap-1 font-display text-sm font-extrabold text-primary-700 underline-offset-2 hover:underline"
+    <div className="relative" ref={wadahRef}>
+      <button
+        id={id}
+        type="button"
+        aria-haspopup="true"
+        aria-expanded={buka}
+        onClick={() => setBuka((b) => !b)}
+        className={`${KELAS_SELECT} flex min-h-[48px] items-center justify-between gap-2 text-left`}
+      >
+        <span className="truncate">{ringkasan}</span>
+        <span aria-hidden="true" className="shrink-0 text-ink/50">
+          ▾
+        </span>
+      </button>
+      {buka && (
+        <div className="absolute inset-x-0 top-full z-30 mt-1 min-w-[260px] rounded-xl border border-line bg-white p-2 shadow-soft">
+          <input
+            id={`${id}-cari`}
+            type="search"
+            value={kata}
+            onChange={(e) => setKata(e.target.value)}
+            placeholder={placeholderCari}
+            aria-label={placeholderCari}
+            className="w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-sm font-bold placeholder:font-medium placeholder:text-ink/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+          />
+          <div className="mt-1 max-h-56 overflow-y-auto">
+            {tampil.map((o) => (
+              <label
+                key={o.nilai}
+                className="flex min-h-[48px] cursor-pointer items-center gap-2 rounded-lg px-2 text-sm font-semibold text-ink/80 hover:bg-primary-50"
               >
-                {d.nama}
-                <ChevronRightIcon width={14} height={14} />
-              </a>
-              <p className="text-sm leading-relaxed font-medium text-ink/70">
-                {d.keterangan}
+                <input
+                  type="checkbox"
+                  data-opsi={o.nilai}
+                  checked={terpilih.includes(o.nilai)}
+                  onChange={() => toggle(o.nilai)}
+                  className="h-5 w-5 shrink-0 accent-[#0E5C43]"
+                />
+                <span>{o.label}</span>
+              </label>
+            ))}
+            {tampil.length === 0 && (
+              <p className="px-2 py-3 text-sm font-medium text-ink/50">
+                Tidak ada pilihan yang cocok dengan pencarian itu.
               </p>
-              <p className="mt-0.5 text-xs font-bold text-ink/50">
-                Situs resmi: {d.domain}
-              </p>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-xs leading-relaxed text-ink/50">
-          Pengumuman instansi lain mengikuti portal resmi instansi
-          masing-masing. Selalu cocokkan alamat situsnya sebelum
-          memasukkan data pribadi; satu-satunya portal pendaftaran
-          adalah sscasn.bkn.go.id.
-        </p>
-      </Card>
-
-      {/* Cara membaca gaji di SSCASN: penjelasan lipat, tulisan
-          sendiri dari ketentuan PP 5/2024, PMK 32/2025, dan aturan
-          tunjangan yang berlaku umum. */}
-      <Card className="p-5">
-        <button
-          type="button"
-          aria-expanded={bukaGaji}
-          onClick={() => setBukaGaji((b) => !b)}
-          className="flex min-h-[48px] w-full flex-wrap items-center gap-2 text-left"
-        >
-          <Badge tone="green">Panduan gaji</Badge>
-          <span className="font-display text-base font-extrabold">
-            Cara membaca gaji di SSCASN
-          </span>
-          <span className="ml-auto text-sm font-extrabold text-primary-700">
-            {bukaGaji ? 'Tutup' : 'Buka'}
-          </span>
-        </button>
-        {bukaGaji && (
-          <div className="mt-3 flex flex-col gap-3 text-sm leading-relaxed font-medium text-ink/70">
-            <p>
-              Angka penghasilan di SSCASN selalu ditulis sebagai
-              rentang, bukan satu angka pasti. Alasannya, penghasilan
-              PNS terdiri dari banyak komponen dan sebagian komponen
-              nilainya berbeda di tiap instansi. Bagian ini membantumu
-              membaca rentang itu.
-            </p>
-            <p>
-              <span className="font-extrabold text-ink">
-                Komponen yang sama di seluruh Indonesia:
-              </span>{' '}
-              gaji pokok, uang makan, tunjangan keluarga, dan
-              tunjangan beras. Keempatnya diatur pusat dengan angka
-              yang sama untuk semua instansi.
-            </p>
-            <p>
-              <span className="font-extrabold text-ink">
-                Komponen yang berbeda per instansi:
-              </span>{' '}
-              tunjangan kinerja (di daerah disebut TPP) dan tunjangan
-              jabatan. Dua komponen inilah penyebab rentang gaji bisa
-              lebar dan berbeda jauh antar instansi untuk jabatan yang
-              mirip.
-            </p>
-            <div>
-              <p className="font-extrabold text-ink">
-                Gaji pokok masa kerja 0 tahun (PP No. 5 Tahun 2024):
-              </p>
-              <ul className="mt-1 list-disc pl-5">
-                <li>
-                  Golongan II/c (lulusan D3):{' '}
-                  {formatGajiLengkap(2485900)} per bulan
-                </li>
-                <li>
-                  Golongan III/a (lulusan S1 atau D4):{' '}
-                  {formatGajiLengkap(2785700)} per bulan
-                </li>
-                <li>
-                  Golongan III/b (lulusan S2):{' '}
-                  {formatGajiLengkap(2903600)} per bulan
-                </li>
-              </ul>
-            </div>
-            <p>
-              <span className="font-extrabold text-ink">
-                Uang makan:
-              </span>{' '}
-              golongan III menerima {formatGajiLengkap(37000)} per
-              hari masuk kerja (PMK No. 32 Tahun 2025), dibayar
-              kumulatif tiap bulan mengikuti daftar hadir.
-            </p>
-            <p>
-              <span className="font-extrabold text-ink">
-                Tunjangan keluarga dan beras:
-              </span>{' '}
-              pasangan mendapat 10% dari gaji pokok, tiap anak 2%
-              dari gaji pokok untuk maksimal 2 anak. Tunjangan beras
-              sebesar {formatGajiLengkap(7242)} per kg, sebanyak 10
-              kg per orang dalam keluarga.
-            </p>
-            <p>
-              <span className="font-extrabold text-ink">
-                Kenapa rentangnya lebar?
-              </span>{' '}
-              Batas bawah rentang umumnya dihitung dari masa CPNS,
-              saat gaji pokok baru dibayar 80%, sedangkan batas atas
-              adalah masa PNS penuh. Selisihnya makin besar karena
-              tunjangan kinerja mengikuti kelas jabatan: formasi ahli
-              pertama umumnya masuk kelas jabatan 8 saat sudah PNS
-              dan kelas 7 saat masih CPNS. Sebagai gambaran,
-              tunjangan kinerja kelas 8 menurut peraturan resminya:
-              BPK {formatGajiLengkap(7523000)}, BPKP{' '}
-              {formatGajiLengkap(6349000)}, dan tabel standar banyak
-              instansi {formatGajiLengkap(4595150)} per bulan.
-            </p>
-            <div className="rounded-xl bg-primary-50 p-3.5">
-              <p className="font-extrabold text-ink">
-                Ilustrasi hitungan untuk lulusan S1 yang lajang
-              </p>
-              <ul className="mt-1.5 flex flex-col gap-1">
-                {ILUSTRASI_GAJI_S1.map((baris) => (
-                  <li
-                    key={baris.komponen}
-                    className="flex flex-wrap justify-between gap-x-3"
-                  >
-                    <span>{baris.komponen}</span>
-                    <span className="font-bold text-ink">
-                      {baris.nilai == null
-                        ? '-'
-                        : formatGajiLengkap(baris.nilai)}
-                    </span>
-                  </li>
-                ))}
-                <li className="flex flex-wrap justify-between gap-x-3 border-t border-dashed border-line pt-1.5">
-                  <span className="font-bold text-ink">
-                    Subtotal komponen tetap
-                  </span>
-                  <span className="font-extrabold text-ink">
-                    {formatGajiLengkap(subtotalIlustrasi)}
-                  </span>
-                </li>
-                <li className="flex flex-wrap justify-between gap-x-3">
-                  <span>
-                    Ditambah contoh tunjangan kinerja standar kelas 8
-                  </span>
-                  <span className="font-bold text-ink">
-                    {formatGajiLengkap(4595150)}
-                  </span>
-                </li>
-                <li className="flex flex-wrap justify-between gap-x-3">
-                  <span className="font-bold text-ink">
-                    Total ilustrasi per bulan
-                  </span>
-                  <span className="font-extrabold text-ink">
-                    {formatGajiLengkap(subtotalIlustrasi + 4595150)}
-                  </span>
-                </li>
-              </ul>
-              <p className="mt-2 text-xs leading-relaxed text-ink/60">
-                Saat masih CPNS, gaji pokok pada ilustrasi di atas
-                dibayar 80% dulu, yaitu {formatGajiLengkap(2228560)}.
-                Ilustrasi ini hanya susunan komponen, bukan janji
-                gaji bersih: belum termasuk potongan seperti pajak
-                dan iuran, dan angka pastinya mengikuti instansi
-                tempatmu diterima.
-              </p>
-            </div>
-            <p className="text-xs leading-relaxed text-ink/50">
-              Catatan: angka gaji pada kartu formasi tetap angka
-              resmi dari SSCASN. Bagian ini hanya alat bantu untuk
-              membaca angka itu, bukan pengganti pengumuman resmi
-              instansi.
-            </p>
+            )}
           </div>
-        )}
-      </Card>
-
-      {/* Aturan khusus: yang nasional berlaku untuk semua, catatan
-          per instansi hanya dari pengumuman resmi yang sudah
-          terverifikasi di berkas riset. */}
-      <Card className="p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="amber">Aturan khusus</Badge>
-          <span className="font-display text-base font-extrabold">
-            Aturan khusus &amp; ikatan dinas
-          </span>
+          <div className="mt-1 flex gap-2 border-t border-line pt-2">
+            <button
+              type="button"
+              disabled={terpilih.length === 0}
+              onClick={() => onUbah([])}
+              className="min-h-[48px] flex-1 rounded-xl border border-line px-3 py-2 text-sm font-extrabold text-ink/70 disabled:cursor-not-allowed disabled:text-ink/40"
+            >
+              Bersihkan pilihan
+            </button>
+            <button
+              type="button"
+              onClick={tutupPanel}
+              className="min-h-[48px] flex-1 rounded-xl bg-primary-600 px-3 py-2 text-sm font-extrabold text-white"
+            >
+              Selesai
+            </button>
+          </div>
         </div>
-        <p className="mt-2 font-extrabold text-ink">
-          Aturan umum yang berlaku nasional
-        </p>
-        <ul className="mt-1 list-disc pl-5 text-sm leading-relaxed font-medium text-ink/70">
-          <li>
-            Peserta yang sudah dinyatakan lulus tahap akhir dan/atau
-            mendapat NIP lalu mengundurkan diri dilarang melamar
-            CASN selama 2 tahun anggaran berikutnya (PermenPANRB
-            No. 6 Tahun 2024).
-          </li>
-          <li>
-            CPNS wajib mengabdi paling singkat 5 tahun sebelum bisa
-            mengajukan mutasi atau pindah instansi (PermenPANRB
-            No. 4 Tahun 2024). Pindah sebelum waktunya dianggap
-            mengundurkan diri.
-          </li>
-        </ul>
-        <p className="mt-3 font-extrabold text-ink">
-          Catatan per instansi yang sudah terverifikasi
-        </p>
-        <ul className="mt-1 list-disc pl-5 text-sm leading-relaxed font-medium text-ink/70">
-          <li>
-            <span className="font-bold text-ink">BPKP:</span> ada
-            ikatan mengabdi 5 tahun; mengundurkan diri sebelum masa
-            ikatan selesai dikenai denda Rp50 juta (Pengumuman BPKP
-            No. KP.00.01/PENG-2/SU/02/2026).
-          </li>
-          <li>
-            <span className="font-bold text-ink">BPK:</span> pelamar
-            kelompok wilayah timur wajib mengabdi 8 tahun di wilayah
-            timur (Pengumuman BPK No.
-            01/B/S.Peng/SETJEN/KPG.02.01/11/2026).
-          </li>
-        </ul>
-        <p className="mt-3 text-sm leading-relaxed font-medium text-ink/70">
-          Aturan khusus instansi lain mengikuti pengumuman resmi
-          instansi masing-masing. Baca lampiran pengumumannya baik
-          baik sebelum mendaftar, terutama bagian masa mengabdi dan
-          sanksi mengundurkan diri.
-        </p>
-      </Card>
+      )}
     </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Panel pilih-satu (Revisi 2): pola visual + interaksi yang sama    */
+/* persis seperti PanelMultiPilih (tombol pemicu beringkasan, panel  */
+/* berisi kotak cari + daftar opsi + Bersihkan/Selesai, menutup saat */
+/* klik di luar, kata cari dibersihkan saat panel ditutup), tetapi   */
+/* semantiknya PILIHAN TUNGGAL: memilih satu opsi langsung           */
+/* menerapkannya, menggantikan pilihan sebelumnya, lalu menutup      */
+/* panel. Dipakai filter gaji minimal (ambang batas).                */
+/* ------------------------------------------------------------------ */
+
+interface OpsiSatu {
+  nilai: number
+  label: string
+}
+
+function PanelPilihSatu({
+  id,
+  opsi,
+  terpilih,
+  onUbah,
+  placeholderCari,
+}: {
+  id: string
+  opsi: readonly OpsiSatu[]
+  terpilih: number
+  onUbah: (nilai: number) => void
+  placeholderCari: string
+}) {
+  const [buka, setBuka] = useState(false)
+  const [kata, setKata] = useState('')
+  const wadahRef = useRef<HTMLDivElement>(null)
+
+  /** Menutup panel sekaligus membersihkan kata cari, sama seperti
+   * PanelMultiPilih. */
+  function tutupPanel() {
+    setBuka(false)
+    setKata('')
+  }
+
+  // Panel tertutup bila pengguna mengklik di luar panel.
+  useEffect(() => {
+    if (!buka) return
+    function onKlikDokumen(e: MouseEvent) {
+      if (
+        wadahRef.current &&
+        !wadahRef.current.contains(e.target as Node)
+      ) {
+        tutupPanel()
+      }
+    }
+    document.addEventListener('mousedown', onKlikDokumen)
+    return () => document.removeEventListener('mousedown', onKlikDokumen)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buka])
+
+  const bersih = kata.trim().toLowerCase()
+  const tampil = bersih
+    ? opsi.filter((o) => o.label.toLowerCase().includes(bersih))
+    : opsi
+  const ringkasan =
+    opsi.find((o) => o.nilai === terpilih)?.label ?? opsi[0].label
+
+  function pilih(nilai: number) {
+    onUbah(nilai)
+    tutupPanel()
+  }
+
+  return (
+    <div className="relative" ref={wadahRef}>
+      <button
+        id={id}
+        type="button"
+        aria-haspopup="true"
+        aria-expanded={buka}
+        onClick={() => setBuka((b) => !b)}
+        className={`${KELAS_SELECT} flex min-h-[48px] items-center justify-between gap-2 text-left`}
+      >
+        <span className="truncate">{ringkasan}</span>
+        <span aria-hidden="true" className="shrink-0 text-ink/50">
+          ▾
+        </span>
+      </button>
+      {buka && (
+        <div className="absolute inset-x-0 top-full z-30 mt-1 min-w-[260px] rounded-xl border border-line bg-white p-2 shadow-soft">
+          <input
+            id={`${id}-cari`}
+            type="search"
+            value={kata}
+            onChange={(e) => setKata(e.target.value)}
+            placeholder={placeholderCari}
+            aria-label={placeholderCari}
+            className="w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-sm font-bold placeholder:font-medium placeholder:text-ink/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+          />
+          <div
+            className="mt-1 max-h-56 overflow-y-auto"
+            role="radiogroup"
+            aria-label="Pilihan ambang gaji"
+          >
+            {tampil.map((o) => (
+              <label
+                key={o.nilai}
+                className="flex min-h-[48px] cursor-pointer items-center gap-2 rounded-lg px-2 text-sm font-semibold text-ink/80 hover:bg-primary-50"
+              >
+                <input
+                  type="radio"
+                  name={`${id}-opsi`}
+                  data-opsi={o.nilai}
+                  checked={terpilih === o.nilai}
+                  onChange={() => pilih(o.nilai)}
+                  className="h-5 w-5 shrink-0 accent-[#0E5C43]"
+                />
+                <span>{o.label}</span>
+              </label>
+            ))}
+            {tampil.length === 0 && (
+              <p className="px-2 py-3 text-sm font-medium text-ink/50">
+                Tidak ada pilihan yang cocok dengan pencarian itu.
+              </p>
+            )}
+          </div>
+          <div className="mt-1 flex gap-2 border-t border-line pt-2">
+            <button
+              type="button"
+              disabled={terpilih === 0}
+              onClick={() => pilih(0)}
+              className="min-h-[48px] flex-1 rounded-xl border border-line px-3 py-2 text-sm font-extrabold text-ink/70 disabled:cursor-not-allowed disabled:text-ink/40"
+            >
+              Bersihkan pilihan
+            </button>
+            <button
+              type="button"
+              onClick={tutupPanel}
+              className="min-h-[48px] flex-1 rounded-xl bg-primary-600 px-3 py-2 text-sm font-extrabold text-white"
+            >
+              Selesai
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Kartu pintu masuk Info CPNS (v2.26 revisi 1): ramping, satu
+ * baris, ditaruh di tempat lama blok Sekilas. Isinya menyebut
+ * jadwal seleksi, daftar instansi, dokumen resmi, dan panduan
+ * gaji, semuanya pindah ke halaman Info CPNS. Route /info-cpns
+ * dibuat di paket v2.27; tautannya sudah dipasang dari sekarang
+ * supaya halaman itu tinggal terhubung begitu terbit. */
+function KartuPintuInfoCpns() {
+  return (
+    <Link
+      to="/info-cpns"
+      className="flex min-h-[48px] flex-wrap items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-soft transition hover:border-primary-300"
+    >
+      <Mascot mood="semangat" size={44} className="shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <Badge tone="green">Halaman khusus</Badge>
+          <span className="font-display text-base font-extrabold">
+            Info CPNS 2026
+          </span>
+        </span>
+        <span className="mt-0.5 block text-sm leading-relaxed font-medium text-ink/70">
+          Jadwal seleksi, daftar instansi yang membuka formasi,
+          dokumen resmi, dan panduan gaji dirangkum di satu halaman
+          khusus.
+        </span>
+      </span>
+      <span className="inline-flex items-center gap-1 text-sm font-extrabold text-primary-700">
+        Buka
+        <ChevronRightIcon width={15} height={15} />
+      </span>
+    </Link>
+  )
+}
+
+/** Alias nama singkat instansi di halaman Info CPNS (lampiran
+ * surat BKN) ke nama resmi instansi pada data formasi, untuk
+ * dukungan parameter URL ?instansi= (v2.27). */
+const ALIAS_INSTANSI: Record<string, string> = {
+  kemenkeu: 'Kementerian Keuangan',
+  kemenag: 'Kementerian Agama',
+  kemenkes: 'Kementerian Kesehatan',
+  bps: 'Badan Pusat Statistik',
+  polri: 'Kepolisian Negara Republik Indonesia',
+  kemdiktisaintek: 'Kementerian Pendidikan Tinggi, Sains, dan Teknologi',
+  kemdikdasmen: 'Kementerian Pendidikan Dasar dan Menengah',
+  bpk: 'Badan Pemeriksa Keuangan',
+  bpkp: 'Badan Pengawasan Keuangan dan Pembangunan',
+  bin: 'Badan Intelijen Negara',
+  bssn: 'Badan Siber dan Sandi Negara',
+  kemenlu: 'Kementerian Luar Negeri',
+  kemenpora: 'Kementerian Pemuda dan Olahraga',
+  kemenhut: 'Kementerian Kehutanan',
+  kemenhukam: 'Kementerian Hukum',
+}
+
+/** Cocokkan nilai parameter ?instansi= dengan nama instansi yang
+ * benar-benar ada di data: persis sama, lewat alias, atau
+ * kandungan dua arah setelah dinormalkan. Null bila tidak ada
+ * yang cocok (parameter diabaikan). */
+function cocokkanInstansi(
+  param: string,
+  daftarInstansi: string[],
+): string | null {
+  const bersih = param.trim()
+  if (!bersih) return null
+  const persis = daftarInstansi.find((n) => n === bersih)
+  if (persis) return persis
+  const alias = ALIAS_INSTANSI[bersih.toLowerCase()]
+  if (alias) {
+    const dariAlias = daftarInstansi.find((n) => n === alias)
+    if (dariAlias) return dariAlias
+  }
+  const norm = (s: string) =>
+    s.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+  const p = norm(alias ?? bersih)
+  return (
+    daftarInstansi.find((n) => {
+      const nn = norm(n)
+      return nn.includes(p) || p.includes(nn)
+    }) ?? null
   )
 }
 
@@ -1028,20 +1432,27 @@ export function FormasiPage() {
     }
   }, [])
 
-  /** Tab halaman (v2.18): pencarian formasi atau dokumen & panduan. */
-  const [tab, setTab] = useState<'formasi' | 'dokumen'>('formasi')
+  /* Tab halaman (v2.18) DIHAPUS di v2.27 (1 Des 2026): tab
+     "Dokumen & Panduan" pindah sepenuhnya ke halaman Info CPNS;
+     halaman ini tinggal satu bagian pencarian formasi. */
 
   const [cari, setCari] = useState('')
-  const [provinsi, setProvinsi] = useState(SEMUA)
+  /** Filter wilayah multi-pilih (v2.26 perluasan): daftar provinsi
+   * yang dicentang. Kosong berarti semua provinsi. */
+  const [provinsiPilihan, setProvinsiPilihan] = useState<string[]>([])
   /** Filter jurusan multi-pilih (v2.18): daftar kualifikasi yang
    * dicentang pengguna. Kosong berarti semua kualifikasi. */
   const [jurusan, setJurusan] = useState<string[]>([])
-  const [panelJurusan, setPanelJurusan] = useState(false)
-  const [cariJurusan, setCariJurusan] = useState('')
-  const wadahJurusanRef = useRef<HTMLDivElement>(null)
   const [gajiMin, setGajiMin] = useState(0)
   const [instansi, setInstansi] = useState(SEMUA)
-  const [jenis, setJenis] = useState<JenisInstansi | typeof SEMUA>(SEMUA)
+  /** Filter jenis instansi multi-pilih (v2.26 perluasan):
+   * 'pusat' dan/atau 'daerah'. Kosong berarti keduanya. */
+  const [jenisPilihan, setJenisPilihan] = useState<string[]>([])
+  /** Filter jenis formasi multi-pilih (v2.26): kunci kelompok dari
+   * kunciJenisFormasi. Kosong berarti semua jenis formasi. */
+  const [jenisFormasiPilihan, setJenisFormasiPilihan] = useState<string[]>([])
+  /** Formasi yang sedang dibuka detailnya sebagai modal (v2.26). */
+  const [detailFormasi, setDetailFormasi] = useState<Formasi | null>(null)
   const [urutan, setUrutan] = useState<
     'bawaan' | 'kuota' | 'rasio' | 'gaji'
   >('bawaan')
@@ -1058,20 +1469,6 @@ export function FormasiPage() {
   const [pilihanBanding, setPilihanBanding] = useState<string[]>([])
   const [tampilBanding, setTampilBanding] = useState(false)
 
-  // Panel jurusan tertutup bila pengguna mengklik di luar panel.
-  useEffect(() => {
-    if (!panelJurusan) return
-    function onKlikDokumen(e: MouseEvent) {
-      if (
-        wadahJurusanRef.current &&
-        !wadahJurusanRef.current.contains(e.target as Node)
-      ) {
-        setPanelJurusan(false)
-      }
-    }
-    document.addEventListener('mousedown', onKlikDokumen)
-    return () => document.removeEventListener('mousedown', onKlikDokumen)
-  }, [panelJurusan])
 
   const daftarProvinsi = useMemo(
     () => nilaiUnik(daftar, (f) => f.provinsi),
@@ -1086,33 +1483,62 @@ export function FormasiPage() {
       ),
     [daftar],
   )
-  /** Pilihan jurusan yang tampil di panel, disaring kata cari panel. */
-  const opsiJurusanTampil = useMemo(() => {
-    const kata = cariJurusan.trim().toLowerCase()
-    if (!kata) return daftarKualifikasi
-    return daftarKualifikasi.filter((k) =>
-      k.toLowerCase().includes(kata),
-    )
-  }, [daftarKualifikasi, cariJurusan])
   const daftarInstansi = useMemo(
     () => nilaiUnik(daftar, (f) => f.instansi),
     [daftar],
   )
 
+  /* Parameter URL ?instansi= (v2.27, 1 Des 2026): kartu instansi
+     di halaman Info CPNS menaut ke sini dengan instansi terpilih.
+     Diterapkan sekali per nilai parameter begitu daftar instansi
+     dari data memuat padanannya; pilihan manual pengguna sesudah
+     itu tidak ditimpa. */
+  const [searchParams] = useSearchParams()
+  const paramInstansi = searchParams.get('instansi')
+  const paramInstansiTerapan = useRef<string | null>(null)
+  useEffect(() => {
+    if (!paramInstansi || paramInstansiTerapan.current === paramInstansi)
+      return
+    const cocok = cocokkanInstansi(paramInstansi, daftarInstansi)
+    if (cocok) {
+      setInstansi(cocok)
+      paramInstansiTerapan.current = paramInstansi
+    }
+  }, [paramInstansi, daftarInstansi])
+  /** Pilihan filter jenis formasi (v2.26): kunci kelompok yang
+   * benar-benar ada di data, diurutkan umum dulu lalu jalur khusus
+   * sesuai urutan tampil yang wajar. */
+  const daftarJenisFormasi = useMemo(() => {
+    const urutanPrioritas = ['UMUM', 'LULUSAN TERBAIK', 'DISABILITAS', 'PAPUA']
+    const ada = new Set(daftar.map((f) => kunciJenisFormasi(f.jenisFormasi)))
+    return [...ada].sort((a, b) => {
+      const ia = urutanPrioritas.indexOf(a)
+      const ib = urutanPrioritas.indexOf(b)
+      if (ia !== -1 && ib !== -1) return ia - ib
+      if (ia !== -1) return -1
+      if (ib !== -1) return 1
+      return a.localeCompare(b, 'id-ID')
+    })
+  }, [daftar])
+
   const filterAktif =
     cari.trim() !== '' ||
-    provinsi !== SEMUA ||
+    provinsiPilihan.length > 0 ||
     jurusan.length > 0 ||
     gajiMin > 0 ||
     instansi !== SEMUA ||
-    jenis !== SEMUA
+    jenisPilihan.length > 0 ||
+    jenisFormasiPilihan.length > 0
 
   /* --- profil filter (v2.18) --- */
   const snapshotSekarang: ProfilFilterFormasi = {
     jurusan: [...jurusan].sort((a, b) => a.localeCompare(b, 'id-ID')),
     instansi,
-    provinsi,
-    jenis,
+    provinsi: [...provinsiPilihan].sort((a, b) =>
+      a.localeCompare(b, 'id-ID'),
+    ),
+    jenis: [...jenisPilihan].sort(),
+    jenisFormasi: [...jenisFormasiPilihan].sort(),
     urutan,
     gajiMin,
   }
@@ -1123,6 +1549,11 @@ export function FormasiPage() {
       jurusan: [...profilTersimpan.jurusan].sort((a, b) =>
         a.localeCompare(b, 'id-ID'),
       ),
+      provinsi: [...profilTersimpan.provinsi].sort((a, b) =>
+        a.localeCompare(b, 'id-ID'),
+      ),
+      jenis: [...profilTersimpan.jenis].sort(),
+      jenisFormasi: [...profilTersimpan.jenisFormasi].sort(),
     }) !== JSON.stringify(snapshotSekarang)
 
   function simpanProfil() {
@@ -1142,13 +1573,13 @@ export function FormasiPage() {
     if (!profilTersimpan) return
     setJurusan(profilTersimpan.jurusan)
     setInstansi(profilTersimpan.instansi)
-    setProvinsi(profilTersimpan.provinsi)
-    setJenis(profilTersimpan.jenis as JenisInstansi | typeof SEMUA)
+    setProvinsiPilihan(profilTersimpan.provinsi)
+    setJenisPilihan(profilTersimpan.jenis)
+    setJenisFormasiPilihan(profilTersimpan.jenisFormasi)
     setUrutan(
       profilTersimpan.urutan as 'bawaan' | 'kuota' | 'rasio' | 'gaji',
     )
     setGajiMin(profilTersimpan.gajiMin)
-    setPanelJurusan(false)
   }
 
   function hapusProfil() {
@@ -1205,10 +1636,22 @@ export function FormasiPage() {
       if (gajiMin > 0 && (f.gajiMin == null || f.gajiMin < gajiMin))
         return false
       if (instansi !== SEMUA && f.instansi !== instansi) return false
-      if (jenis !== SEMUA && f.jenisInstansi !== jenis) return false
+      // Filter jenis instansi multi-pilih (v2.26 perluasan).
+      if (
+        jenisPilihan.length > 0 &&
+        !jenisPilihan.includes(f.jenisInstansi)
+      )
+        return false
+      // Filter jenis formasi multi-pilih (v2.26): cocok bila
+      // kelompok nilai mentah formasi ada di pilihan pengguna.
+      if (
+        jenisFormasiPilihan.length > 0 &&
+        !jenisFormasiPilihan.includes(kunciJenisFormasi(f.jenisFormasi))
+      )
+        return false
       return true
     })
-  }, [cari, jurusan, gajiMin, instansi, jenis, daftar])
+  }, [cari, jurusan, gajiMin, instansi, jenisPilihan, jenisFormasiPilihan, daftar])
 
   /** Hitungan FORMASI (objek, bukan per alternatif kualifikasi)
    * per provinsi dari baris faceted di atas.
@@ -1230,9 +1673,11 @@ export function FormasiPage() {
 
   const hasil = useMemo(() => {
     const terfilter =
-      provinsi === SEMUA
+      provinsiPilihan.length === 0
         ? hasilSelainProvinsi
-        : hasilSelainProvinsi.filter((f) => f.provinsi === provinsi)
+        : hasilSelainProvinsi.filter((f) =>
+            provinsiPilihan.includes(f.provinsi),
+          )
     if (urutan === 'bawaan') return terfilter
     const salinan = [...terfilter]
     if (urutan === 'kuota') {
@@ -1246,17 +1691,16 @@ export function FormasiPage() {
       salinan.sort((a, b) => rasioDari(b) - rasioDari(a))
     }
     return salinan
-  }, [hasilSelainProvinsi, provinsi, urutan])
+  }, [hasilSelainProvinsi, provinsiPilihan, urutan])
 
   function resetFilter() {
     setCari('')
-    setProvinsi(SEMUA)
+    setProvinsiPilihan([])
     setJurusan([])
-    setCariJurusan('')
-    setPanelJurusan(false)
     setGajiMin(0)
     setInstansi(SEMUA)
-    setJenis(SEMUA)
+    setJenisPilihan([])
+    setJenisFormasiPilihan([])
     setUrutan('bawaan')
   }
 
@@ -1264,7 +1708,7 @@ export function FormasiPage() {
   // di halaman yang sudah tidak ada setelah hasil menyusut.
   useEffect(() => {
     setHalaman(1)
-  }, [cari, provinsi, jurusan, gajiMin, instansi, jenis, urutan])
+  }, [cari, provinsiPilihan, jurusan, gajiMin, instansi, jenisPilihan, jenisFormasiPilihan, urutan])
 
   const totalHalaman = Math.max(
     1,
@@ -1285,10 +1729,13 @@ export function FormasiPage() {
       ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  /** Klik petak peta (v2.16): terapkan filter wilayah provinsi itu
-   * lalu kembali ke tampilan daftar supaya hasilnya bisa dibaca. */
+  /** Klik petak peta (v2.16, disesuaikan multi-pilih v2.26):
+   * pilihan wilayah diatur menjadi tepat provinsi itu saja (ganti,
+   * bukan tambah) supaya maksud "lihat daftar provinsi ini" tetap
+   * jelas, lalu kembali ke tampilan daftar supaya hasilnya bisa
+   * dibaca. Provinsi lain bisa ditambah lagi lewat panel wilayah. */
   function pilihProvinsiDariPeta(nama: string) {
-    setProvinsi(nama)
+    setProvinsiPilihan([nama])
     setTampilan('daftar')
     document
       .getElementById('formasi-hasil')
@@ -1309,82 +1756,27 @@ export function FormasiPage() {
       {/* Tombol back (v2.9): kembali ke Beranda. */}
       <StickyBackButton to="/" />
 
-      <header>
-        <p className="kicker">cari formasi impianmu</p>
-        <h1 className="mt-1 font-display text-3xl font-extrabold">
-          Formasi CPNS
-        </h1>
-        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink/60">
-          CPNS 2026 dibuka November ini, total 154.052 formasi. Cari
-          jabatan yang cocok dengan jurusanmu, lalu filter berdasarkan
-          wilayah, gaji, dan instansi.
-        </p>
+      <header className="flex items-start gap-3.5">
+        <Mascot mood="semangat" size={72} className="shrink-0" />
+        <div>
+          <p className="kicker">cari formasi impianmu</p>
+          <h1 className="mt-1 font-display text-3xl font-extrabold">
+            Formasi CPNS
+          </h1>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink/60">
+            CPNS 2026 dibuka November ini, total 154.052 formasi. Cari
+            jabatan yang cocok dengan jurusanmu, lalu filter
+            berdasarkan wilayah, gaji, dan instansi.
+          </p>
+        </div>
       </header>
 
-      {/* Tab halaman (v2.18): pencarian formasi atau dokumen resmi
-          plus panduan membaca gaji dan aturan khusus. */}
-      <div
-        role="group"
-        aria-label="Bagian halaman formasi"
-        className="flex items-center gap-1 self-start rounded-xl border border-line bg-white p-1"
-      >
-        {(
-          [
-            { kunci: 'formasi', label: 'Cari Formasi' },
-            { kunci: 'dokumen', label: 'Dokumen & Panduan' },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.kunci}
-            type="button"
-            aria-pressed={tab === t.kunci}
-            onClick={() => setTab(t.kunci)}
-            className={
-              tab === t.kunci
-                ? 'min-h-[48px] rounded-lg bg-primary-600 px-4 py-2 text-sm font-extrabold text-white'
-                : 'min-h-[48px] rounded-lg px-4 py-2 text-sm font-extrabold text-ink/60 hover:text-primary-700'
-            }
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'dokumen' ? (
-        <BagianDokumen />
-      ) : (
-        <>
-      {/* Sekilas info CPNS 2026: jadwal + daftar instansi dari surat
-          BKN yang beredar. Catatan sumbernya ditulis jelas supaya
-          tidak dikira jadwal final; kepastiannya di SSCASN. */}
-      <Card className="p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="green">Info CPNS 2026</Badge>
-          <span className="font-display text-base font-extrabold">
-            Sekilas jadwal seleksi
-          </span>
-        </div>
-        <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-sm font-medium text-ink/70 sm:grid-cols-2">
-          {JADWAL_CPNS_2026.map((j) => (
-            <li key={j.tahap} className="flex flex-wrap gap-x-2">
-              <span className="font-bold text-ink">{j.tahap}</span>
-              <span>{j.waktu}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-sm leading-relaxed font-medium text-ink/70">
-          <span className="font-bold text-ink">
-            24 instansi yang membuka formasi:
-          </span>{' '}
-          {INSTANSI_CPNS_2026.join(', ')}.
-        </p>
-        <p className="mt-2 text-xs leading-relaxed text-ink/50">
-          Berdasarkan surat BKN No. 7758/B-KS.04.01/SD/K/2026 yang
-          beredar (24 Nov 2026). Jadwal dan daftar ini bisa berubah;
-          kepastian terakhir selalu di pengumuman resmi SSCASN dan
-          instansi masing-masing.
-        </p>
-      </Card>
+      {/* Kartu pintu Info CPNS (v2.26 revisi 1): halaman
+          Formasi langsung mulai dari formasi. Jadwal seleksi,
+          daftar instansi, dokumen resmi, dan panduan gaji
+          pindah ke halaman Info CPNS (paket v2.27); kartu
+          ramping ini pintu masuknya. */}
+      <KartuPintuInfoCpns />
 
       {/* Banner beta + data contoh. Sengaja mencolok dan eksplisit:
           pengguna tidak boleh mengira data contoh ini formasi resmi. */}
@@ -1476,120 +1868,58 @@ export function FormasiPage() {
               className="w-full min-w-0 rounded-xl border border-line bg-white px-3 py-2 text-sm font-bold placeholder:font-medium placeholder:text-ink/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
             />
           </div>
+          {/* Filter wilayah multi-pilih (v2.26 perluasan): panel
+              bersama PanelMultiPilih, bisa dicari + centang banyak
+              provinsi sekaligus. */}
           <div>
             <LabelFilter htmlFor="formasi-provinsi">Wilayah</LabelFilter>
-            <select
+            <PanelMultiPilih
               id="formasi-provinsi"
-              value={provinsi}
-              onChange={(e) => setProvinsi(e.target.value)}
-              className={KELAS_SELECT}
-            >
-              <option value={SEMUA}>Semua provinsi</option>
-              {daftarProvinsi.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
+              opsi={daftarProvinsi.map((p) => ({ nilai: p, label: p }))}
+              terpilih={provinsiPilihan}
+              onUbah={setProvinsiPilihan}
+              teksSemua="Semua provinsi"
+              satuan="provinsi"
+              placeholderCari="Cari provinsi"
+            />
           </div>
-          {/* Filter jurusan multi-pilih (v2.18): tombol membuka panel
-              centang; formasi cocok bila salah satu kualifikasinya
-              dicentang. Panel bisa dicari karena data resmi punya
-              ribuan jurusan. */}
-          <div className="relative" ref={wadahJurusanRef}>
+          {/* Filter jurusan multi-pilih (v2.18, diseragamkan ke
+              PanelMultiPilih di v2.26): formasi cocok bila salah
+              satu kualifikasinya dicentang. */}
+          <div>
             <LabelFilter htmlFor="formasi-kualifikasi">
               Jurusan / kualifikasi
             </LabelFilter>
-            <button
+            <PanelMultiPilih
               id="formasi-kualifikasi"
-              type="button"
-              aria-haspopup="true"
-              aria-expanded={panelJurusan}
-              onClick={() => setPanelJurusan((b) => !b)}
-              className={`${KELAS_SELECT} flex items-center justify-between gap-2 text-left`}
-            >
-              <span className="truncate">
-                {jurusan.length === 0
-                  ? 'Semua kualifikasi'
-                  : `${jurusan.length} jurusan dipilih`}
-              </span>
-              <span aria-hidden="true" className="shrink-0 text-ink/50">
-                ▾
-              </span>
-            </button>
-            {panelJurusan && (
-              <div className="absolute inset-x-0 top-full z-30 mt-1 min-w-[260px] rounded-xl border border-line bg-white p-2 shadow-soft">
-                <input
-                  id="formasi-cari-jurusan"
-                  type="search"
-                  value={cariJurusan}
-                  onChange={(e) => setCariJurusan(e.target.value)}
-                  placeholder="Cari jurusan"
-                  aria-label="Cari jurusan di daftar kualifikasi"
-                  className="w-full min-w-0 rounded-lg border border-line bg-white px-3 py-2 text-sm font-bold placeholder:font-medium placeholder:text-ink/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
-                />
-                <div className="mt-1 max-h-56 overflow-y-auto">
-                  {opsiJurusanTampil.map((k) => (
-                    <label
-                      key={k}
-                      className="flex min-h-[48px] cursor-pointer items-center gap-2 rounded-lg px-2 text-sm font-semibold text-ink/80 hover:bg-primary-50"
-                    >
-                      <input
-                        type="checkbox"
-                        data-jurusan={k}
-                        checked={jurusan.includes(k)}
-                        onChange={() =>
-                          setJurusan((prev) =>
-                            prev.includes(k)
-                              ? prev.filter((x) => x !== k)
-                              : [...prev, k],
-                          )
-                        }
-                        className="h-5 w-5 shrink-0 accent-[#0E5C43]"
-                      />
-                      <span>{k}</span>
-                    </label>
-                  ))}
-                  {opsiJurusanTampil.length === 0 && (
-                    <p className="px-2 py-3 text-sm font-medium text-ink/50">
-                      Tidak ada jurusan yang cocok dengan pencarian itu.
-                    </p>
-                  )}
-                </div>
-                <div className="mt-1 flex gap-2 border-t border-line pt-2">
-                  <button
-                    type="button"
-                    disabled={jurusan.length === 0}
-                    onClick={() => setJurusan([])}
-                    className="min-h-[48px] flex-1 rounded-xl border border-line px-3 py-2 text-sm font-extrabold text-ink/70 disabled:cursor-not-allowed disabled:text-ink/40"
-                  >
-                    Bersihkan pilihan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPanelJurusan(false)}
-                    className="min-h-[48px] flex-1 rounded-xl bg-primary-600 px-3 py-2 text-sm font-extrabold text-white"
-                  >
-                    Selesai
-                  </button>
-                </div>
-              </div>
-            )}
+              opsi={daftarKualifikasi.map((k) => ({
+                nilai: k,
+                label: k,
+              }))}
+              terpilih={jurusan}
+              onUbah={setJurusan}
+              teksSemua="Semua kualifikasi"
+              satuan="jurusan"
+              placeholderCari="Cari jurusan"
+            />
           </div>
+          {/* Gaji minimal (Revisi 2): disamakan tampilannya
+              dengan filter lain memakai PanelPilihSatu (pola
+              PanelMultiPilih: pemicu beringkasan + panel berisi
+              kotak cari + daftar opsi + Bersihkan), tetapi
+              semantiknya tetap pilihan tunggal. Nilai ambang
+              PILIHAN_GAJI tidak berubah. */}
           <div>
-            <LabelFilter htmlFor="formasi-gaji">Gaji minimal</LabelFilter>
-            <select
+            <LabelFilter htmlFor="formasi-gaji">
+              Gaji minimal
+            </LabelFilter>
+            <PanelPilihSatu
               id="formasi-gaji"
-              value={gajiMin}
-              onChange={(e) => setGajiMin(Number(e.target.value))}
-              className={KELAS_SELECT}
-            >
-              {PILIHAN_GAJI.map((p) => (
-                <option key={p.nilai} value={p.nilai}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+              opsi={PILIHAN_GAJI}
+              terpilih={gajiMin}
+              onUbah={setGajiMin}
+              placeholderCari="Cari ambang gaji"
+            />
           </div>
           <div>
             <LabelFilter htmlFor="formasi-instansi">Instansi</LabelFilter>
@@ -1607,20 +1937,41 @@ export function FormasiPage() {
               ))}
             </select>
           </div>
+          {/* Filter jenis instansi multi-pilih (v2.26 perluasan). */}
           <div>
             <LabelFilter htmlFor="formasi-jenis">Jenis instansi</LabelFilter>
-            <select
+            <PanelMultiPilih
               id="formasi-jenis"
-              value={jenis}
-              onChange={(e) =>
-                setJenis(e.target.value as JenisInstansi | typeof SEMUA)
-              }
-              className={KELAS_SELECT}
-            >
-              <option value={SEMUA}>Pusat dan daerah</option>
-              <option value="pusat">Instansi pusat</option>
-              <option value="daerah">Instansi daerah</option>
-            </select>
+              opsi={[
+                { nilai: 'pusat', label: 'Instansi pusat' },
+                { nilai: 'daerah', label: 'Instansi daerah' },
+              ]}
+              terpilih={jenisPilihan}
+              onUbah={setJenisPilihan}
+              teksSemua="Pusat dan daerah"
+              satuan="jenis instansi"
+              placeholderCari="Cari jenis instansi"
+            />
+          </div>
+          {/* Filter jenis formasi multi-pilih (v2.26): jalur
+              pendaftaran dari data resmi, mis. Umum, Cum laude
+              (Lulusan Terbaik), Disabilitas, Putra/Putri Papua. */}
+          <div>
+            <LabelFilter htmlFor="formasi-jenis-formasi">
+              Jenis formasi
+            </LabelFilter>
+            <PanelMultiPilih
+              id="formasi-jenis-formasi"
+              opsi={daftarJenisFormasi.map((kunci) => ({
+                nilai: kunci,
+                label: labelJenisFormasi(kunci),
+              }))}
+              terpilih={jenisFormasiPilihan}
+              onUbah={setJenisFormasiPilihan}
+              teksSemua="Semua jenis formasi"
+              satuan="jenis formasi"
+              placeholderCari="Cari jenis formasi"
+            />
           </div>
           <div>
             <LabelFilter htmlFor="formasi-urutan">Urutkan</LabelFilter>
@@ -1743,7 +2094,7 @@ export function FormasiPage() {
                     key={p.nama}
                     type="button"
                     onClick={() => pilihProvinsiDariPeta(p.nama)}
-                    aria-pressed={provinsi === p.nama}
+                    aria-pressed={provinsiPilihan.includes(p.nama)}
                     aria-label={`${p.nama}: ${jumlah} formasi. Klik untuk memfilter provinsi ini.`}
                     title={`${p.nama}: ${jumlah} formasi`}
                     style={{
@@ -1751,7 +2102,7 @@ export function FormasiPage() {
                       gridRowStart: p.baris,
                     }}
                     className={`flex min-h-[52px] flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${KELAS_TINGKAT_PETAK[tingkat]} ${
-                      provinsi === p.nama
+                      provinsiPilihan.includes(p.nama)
                         ? 'ring-2 ring-primary-600 ring-offset-2 ring-offset-paper'
                         : ''
                     }`}
@@ -1803,6 +2154,10 @@ export function FormasiPage() {
         </Card>
       ) : (
         <>
+          {/* Revisi 2 (koreksi Dhinda): grid kolom tetap, semua
+              kartu sama lebar di semua baris termasuk baris
+              terakhir; yang menjaga kerapian adalah ukuran halaman
+              20 (kelipatan 4 kolom), bukan kartu yang diregangkan. */}
           <div
             aria-label="Daftar formasi"
             className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
@@ -1815,6 +2170,7 @@ export function FormasiPage() {
                 terpilihBanding={pilihanBanding.includes(f.id)}
                 bandingPenuh={pilihanBanding.length >= MAKS_BANDING}
                 onToggleBanding={toggleBanding}
+                onBukaDetail={setDetailFormasi}
               />
             ))}
           </div>
@@ -1923,7 +2279,16 @@ export function FormasiPage() {
           onTutup={() => setTampilBanding(false)}
         />
       )}
-        </>
+
+      {/* Detail formasi sebagai pop-up (v2.26). */}
+      {detailFormasi && (
+        <ModalDetailFormasi
+          formasi={detailFormasi}
+          terpilihBanding={pilihanBanding.includes(detailFormasi.id)}
+          bandingPenuh={pilihanBanding.length >= MAKS_BANDING}
+          onToggleBanding={toggleBanding}
+          onTutup={() => setDetailFormasi(null)}
+        />
       )}
     </div>
   )

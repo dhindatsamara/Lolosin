@@ -6,8 +6,12 @@ Revisi: 2026-11-19 — Simulasi CAT mandiri DIHAPUS, diganti Tryout Akbar
 sebagai satu-satunya simulasi CAT lengkap (keputusan Dhinda 10:33).
 Revisi: 2026-11-19 19:14 — Pembahasan Akbar untuk user gratis kebuka
 Senin 00:00 WIB setelah event; premium langsung (keputusan Dhinda).
-Status: DRAF. Belum ada yang diimplementasikan; semua yang sekarang gratis
-tetap gratis selama masa beta (Premium Beta di Profil).
+Revisi: 2026-11-23 — model Akbar, pembahasan Senin, diskusi per soal,
+dan pembayaran QRIS manual SUDAH diimplementasikan dan live sejak
+20 Nov 2026; beta berakhir 13 Desember 2026.
+Status: DOKUMEN ACUAN. Model di bawah sudah diimplementasikan dan live;
+semua fitur tetap gratis selama masa beta (Premium Beta di Profil)
+sampai 13 Desember 2026.
 
 ## Model Tryout Akbar (keputusan Dhinda 2026-11-19)
 
@@ -51,7 +55,7 @@ tetap gratis selama masa beta (Premium Beta di Profil).
 
 | Fitur | Catatan |
 |---|---|
-| Semua materi Belajar (284 bagian) | Termasuk cheat sheet, tabel, diagram, Poin inti |
+| Semua materi Belajar (308 bagian) | Termasuk cheat sheet, tabel, diagram, Poin inti |
 | Latihan per topik (drill 10 soal) | Tanpa batas, anti-repeat tetap jalan |
 | Tryout kilat (mini CAT, 30 soal) | ✅ Maks 10x per bulan; pembahasan gratis |
 | Tryout Akbar (simulasi CAT 110 soal, Minggu 09:00–11:00 WIB) | ✅ Gratis 2x seumur akun (tentatif); wajib login; skor pribadi langsung terlihat; papan peringkat terbuka jam 16:00 WIB; pembahasan kebuka Senin 00:00 WIB |
@@ -76,7 +80,7 @@ tetap gratis selama masa beta (Premium Beta di Profil).
 | Riwayat tryout lengkap + tren skor | Free: 5 tryout terakhir; Premium: semua riwayat + grafik tren per subtes |
 | Tryout kilat tanpa batas + ikut Tryout Akbar tiap Minggu | Kuota free: 10 kilat per bulan + 2 Akbar seumur akun |
 | Skor realtime Tryout Akbar (live scoreboard) | Live selama event; free baru lihat papan jam 16:00 WIB |
-| ✅ Pembahasan langsung Tryout Akbar | Premium: pembahasan per soal 110 soal langsung kebuka; gratis: kebuka Senin 00:00 WIB setelah event |
+| ✅ Pembahasan lengkap Tryout Akbar | Premium: pembahasan per soal 110 soal langsung kebuka; gratis: kebuka Senin 00:00 WIB setelah event |
 | Outfit/aksesoris Osi edisi premium | Kosmetik saja; outfit streak tetap gratis |
 | Akses awal fitur baru | Termasuk tryout akbar kursi prioritas bila ramai |
 
