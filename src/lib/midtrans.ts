@@ -24,6 +24,12 @@
  * atau penanda alreadyPaid bila order itu ternyata sudah lunas;
  * order basi tidak lagi menumpuk setiap user menutup popup.
  *
+ * v2.57: user juga bisa membatalkan order pending itu secara
+ * eksplisit (cancelMidtransTransaction). Server membatalkan di
+ * Midtrans dulu dan hanya menandai baris lokal bila gateway
+ * mengonfirmasi; order yang ternyata sudah lunas dilaporkan
+ * alreadyPaid, bukan dibatalkan.
+ *
  * Semua fungsi aman saat Supabase belum terkonfigurasi dan tidak
  * pernah melempar error.
  */
@@ -223,6 +229,79 @@ export async function resumeMidtransTransaction(
   packageId: PackageId,
 ): Promise<CreateTransactionResult> {
   return invokePaymentsAction('resume_transaction', packageId)
+}
+
+/** Hasil pembatalan transaksi lewat Edge Function (v2.57). */
+export interface CancelTransactionResult {
+  ok: boolean
+  /** True bila order pending berhasil dibatalkan (di gateway
+   *  dan ditandai di server). */
+  cancelled?: boolean
+  /** True bila order itu ternyata sudah lunas di Midtrans;
+   *  tidak jadi dibatalkan, premium sedang diaktifkan webhook. */
+  alreadyPaid?: boolean
+  orderId?: string
+  /** Pesan ramah saat gagal. */
+  message?: string
+  /** True bila Edge Function belum ter-deploy. */
+  notDeployed?: boolean
+}
+
+/**
+ * Batalkan order pending user untuk paket ini (tombol
+ * "Batalkan pembayaran" di panel pending halaman Premium).
+ * Server menanyakan status terakhir ke Midtrans dan hanya
+ * menandai batal bila pembatalan terkonfirmasi; kegagalan
+ * dikembalikan sebagai pesan jujur tanpa mengubah apa pun.
+ * Tidak pernah melempar error.
+ */
+export async function cancelMidtransTransaction(
+  packageId: PackageId,
+): Promise<CancelTransactionResult> {
+  if (!isSupabaseConfigured() || !supabase) {
+    return { ok: false, message: 'Fitur akun belum aktif' }
+  }
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      'midtrans-payments',
+      { body: { action: 'cancel_transaction', package_id: packageId } },
+    )
+    if (error) {
+      return {
+        ok: false,
+        message: 'Pembayaran otomatis belum siap di server.',
+        notDeployed: isNotDeployedError(error),
+      }
+    }
+    const payload = (data ?? {}) as {
+      ok?: unknown
+      cancelled?: unknown
+      already_paid?: unknown
+      order_id?: unknown
+      error?: unknown
+    }
+    const orderId =
+      typeof payload.order_id === 'string' ? payload.order_id : undefined
+    if (payload.ok === true && payload.already_paid === true) {
+      return { ok: true, alreadyPaid: true, orderId }
+    }
+    if (payload.ok === true && payload.cancelled === true) {
+      return { ok: true, cancelled: true, orderId }
+    }
+    return {
+      ok: false,
+      message:
+        typeof payload.error === 'string'
+          ? payload.error
+          : 'Pembatalan gagal, coba lagi ya.',
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      message: 'Pembayaran otomatis belum siap di server.',
+      notDeployed: isNotDeployedError(err),
+    }
+  }
 }
 
 /* ---------------------------------------------------------------- */

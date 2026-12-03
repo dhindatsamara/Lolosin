@@ -1,5 +1,5 @@
 /**
- * Edge Function Lolosin: midtrans-payments (v2.53).
+ * Edge Function Lolosin: midtrans-payments (v2.53, cancel v2.57).
  *
  * Satu-satunya pembuat transaksi pembayaran otomatis Midtrans.
  * Aksi (POST JSON { action, ...params }):
@@ -12,6 +12,15 @@
  *   - resume_transaction { package_id }: penegasan aksi di atas
  *     untuk tombol "Lanjutkan pembayaran" di panel pending
  *     halaman Premium; perilaku get-or-create-nya identik.
+ *   - cancel_transaction { package_id }: batalkan order pending
+ *     user untuk paket ini (v2.57, tombol "Batalkan pembayaran"
+ *     di panel pending). Status terakhir ditanyakan dulu ke
+ *     Midtrans: sudah lunas berarti already_paid (tidak ditandai
+ *     batal), sudah mati berarti cukup ditandai lokal, masih
+ *     pending berarti API cancel Midtrans dipanggil dan baris
+ *     ditandai 'cancel' hanya bila gateway mengonfirmasi.
+ *     Kegagalan API menghasilkan error jujur TANPA tanda lokal,
+ *     supaya user bisa mencoba lagi.
  *
  * RESUME ORDER PENDING (v2.53): sebelum membuat order baru,
  * fungsi mencari baris payments pending milik user untuk paket
@@ -47,6 +56,8 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import {
+  cancelPrecheck,
+  cancelResultFromApi,
   classifyMidtransStatus,
   deadStatusForLocal,
   pickResumableSnapRow,
@@ -213,6 +224,53 @@ async function checkMidtransStatus(
     }
   } catch {
     return { cls: 'unknown', transactionStatus: '' }
+  }
+}
+
+/**
+ * Panggil API cancel Midtrans untuk satu order
+ * (POST /v2/{order_id}/cancel, auth Server Key sama seperti cek
+ * status). Mengembalikan status HTTP + status transaksi dari
+ * badan jawaban; null HANYA bila jaringan gagal total (fetch
+ * melempar), supaya pemanggil bisa membedakan "gateway tidak
+ * terjangkau" dari "gateway menjawab tidak".
+ */
+async function callMidtransCancel(
+  orderId: string,
+  serverKey: string,
+): Promise<{
+  httpStatus: number
+  transactionStatus: string
+  fraudStatus: string
+} | null> {
+  try {
+    const basic = btoa(`${serverKey}:`)
+    const res = await fetch(
+      `${STATUS_API_BASE}/${encodeURIComponent(orderId)}/cancel`,
+      {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: `Basic ${basic}`,
+        },
+      },
+    )
+    const body = (await res.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >
+    return {
+      httpStatus: res.status,
+      transactionStatus:
+        typeof body.transaction_status === 'string'
+          ? body.transaction_status
+          : '',
+      fraudStatus:
+        typeof body.fraud_status === 'string' ? body.fraud_status : '',
+    }
+  } catch {
+    return null
   }
 }
 
@@ -431,6 +489,117 @@ async function getOrCreateSnapOrder(args: {
   }
 }
 
+/**
+ * Batalkan order pending user untuk paket ini (v2.57). Baris
+ * yang dibatalkan adalah kandidat resume yang sama yang akan
+ * dilanjutkan tombol "Lanjutkan pembayaran" (pending + paket
+ * sama + token tersimpan + belum kedaluwarsa), jadi yang
+ * dibatalkan selalu order yang sedang ditampilkan panel
+ * pending. Alurnya:
+ *   1. Tanya status terakhir ke Midtrans (keputusan murninya
+ *      cancelPrecheck di logic.ts).
+ *   2. Sudah lunas: already_paid, baris TIDAK disentuh.
+ *      Sudah mati: tandai lokal mengikuti status Midtrans.
+ *      Masih pending / tidak terjangkau: panggil API cancel;
+ *      baris ditandai HANYA bila gateway mengonfirmasi
+ *      (cancelResultFromApi). API gagal total atau jawaban
+ *      tidak meyakinkan: error jujur, baris tetap pending.
+ */
+async function cancelSnapOrder(args: {
+  supabase: SupabaseClient
+  serverKey: string
+  callerId: string
+  packageId: string
+}): Promise<SnapOrderResult> {
+  const { supabase, serverKey, callerId, packageId } = args
+
+  const rows = await fetchPendingRows(supabase, callerId)
+  const candidate = pickResumableSnapRow(rows, packageId, new Date())
+  if (!candidate) {
+    return {
+      status: 404,
+      body: {
+        ok: false,
+        error: 'tidak ada pembayaran pending yang bisa dibatalkan',
+      },
+    }
+  }
+
+  const markLocal = async (
+    localStatus: 'expire' | 'cancel' | 'deny' | 'failure',
+  ): Promise<SnapOrderResult> => {
+    await supabase
+      .from('payments')
+      .update({
+        status: localStatus,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', candidate.id)
+    return {
+      status: 200,
+      body: { ok: true, cancelled: true, order_id: candidate.order_id },
+    }
+  }
+
+  const check = await checkMidtransStatus(candidate.order_id, serverKey)
+  const pre = cancelPrecheck(check.cls, check.transactionStatus)
+  if (pre.kind === 'already_paid') {
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        already_paid: true,
+        order_id: candidate.order_id,
+      },
+    }
+  }
+  if (pre.kind === 'mark_local') {
+    return markLocal(pre.localStatus)
+  }
+
+  const api = await callMidtransCancel(candidate.order_id, serverKey)
+  if (!api) {
+    return {
+      status: 502,
+      body: {
+        ok: false,
+        error: 'gateway pembayaran tidak terjangkau, coba lagi ya',
+      },
+    }
+  }
+  const outcome = cancelResultFromApi(
+    api.httpStatus,
+    api.transactionStatus,
+    api.fraudStatus,
+  )
+  if (outcome.kind === 'cancelled') {
+    return markLocal(outcome.localStatus)
+  }
+  if (outcome.kind === 'already_paid') {
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        already_paid: true,
+        order_id: candidate.order_id,
+      },
+    }
+  }
+  console.error(
+    'midtrans-payments: cancel belum dikonfirmasi gateway',
+    candidate.order_id,
+    api.httpStatus,
+    api.transactionStatus,
+  )
+  return {
+    status: 502,
+    body: {
+      ok: false,
+      error: 'pembatalan belum berhasil, coba lagi ya',
+    },
+  }
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 200, headers: CORS_HEADERS })
@@ -478,7 +647,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse({ ok: false, error: 'body JSON tidak sah' }, 400)
   }
   const action = typeof body.action === 'string' ? body.action : ''
-  if (action !== 'create_transaction' && action !== 'resume_transaction') {
+  if (
+    action !== 'create_transaction' &&
+    action !== 'resume_transaction' &&
+    action !== 'cancel_transaction'
+  ) {
     return jsonResponse({ ok: false, error: 'action tidak dikenal' }, 400)
   }
 
@@ -488,6 +661,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
   const pkg = SERVER_PACKAGES[packageId]
   if (!pkg) {
     return jsonResponse({ ok: false, error: 'paket tidak dikenal' }, 400)
+  }
+
+  if (action === 'cancel_transaction') {
+    const cancelled = await cancelSnapOrder({
+      supabase,
+      serverKey,
+      callerId,
+      packageId,
+    })
+    return jsonResponse(cancelled.body, cancelled.status)
   }
 
   const result = await getOrCreateSnapOrder({

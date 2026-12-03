@@ -1450,6 +1450,21 @@ export function FormasiPage() {
   const [profilTersimpan, setProfilTersimpan] =
     useState<ProfilFilterFormasi | null>(() => bacaProfilTersimpan())
 
+  /** Umpan balik simpan profil (v2.58): toast sukses yang hilang
+   * sendiri dan pesan gagal yang menetap di dekat tombol. Tanpa
+   * ini, menekan Simpan profil tidak mengubah apa pun yang
+   * terlihat, jadi terasa seperti tidak terjadi apa-apa. */
+  const [toastSimpan, setToastSimpan] = useState(false)
+  const [errorSimpan, setErrorSimpan] = useState('')
+
+  // Toast simpan hilang sendiri setelah 3 detik (pola yang sama
+  // seperti toast di halaman materi).
+  useEffect(() => {
+    if (!toastSimpan) return
+    const timer = setTimeout(() => setToastSimpan(false), 3000)
+    return () => clearTimeout(timer)
+  }, [toastSimpan])
+
   /** Pilihan perbandingan (v2.18): id formasi, maksimal MAKS_BANDING. */
   const [pilihanBanding, setPilihanBanding] = useState<string[]>([])
   const [tampilBanding, setTampilBanding] = useState(false)
@@ -1542,6 +1557,7 @@ export function FormasiPage() {
     }) !== JSON.stringify(snapshotSekarang)
 
   function simpanProfil() {
+    setErrorSimpan('')
     try {
       window.localStorage.setItem(
         KUNCI_PROFIL,
@@ -1549,9 +1565,17 @@ export function FormasiPage() {
       )
     } catch {
       // Penyimpanan tidak tersedia (mode privat dsb.): profil tetap
-      // berlaku selama halaman terbuka.
+      // berlaku selama halaman terbuka, tapi kabari dengan jujur
+      // bahwa ia tidak tersimpan di perangkat dan hilang begitu
+      // halaman ditutup atau dimuat ulang.
+      setProfilTersimpan(snapshotSekarang)
+      setErrorSimpan(
+        'Profil belum tersimpan di perangkat ini, jadi bakal hilang begitu halaman ditutup. Coba lagi di luar mode privat ya.',
+      )
+      return
     }
     setProfilTersimpan(snapshotSekarang)
+    setToastSimpan(true)
   }
 
   function terapkanProfil() {
@@ -2037,10 +2061,19 @@ export function FormasiPage() {
             Simpan profil
           </button>
           <span className="text-xs leading-relaxed font-medium text-ink/50">
-            Simpan filtermu saat ini di perangkat ini. Besok tinggal
-            tekan Terapkan profil, tidak perlu mengulang dari nol.
+            {profilTersimpan != null && !profilBerbeda
+              ? 'Profil tersimpan di perangkat ini, sama dengan filter sekarang. Besok tinggal tekan Terapkan profil.'
+              : 'Simpan filtermu saat ini di perangkat ini. Besok tinggal tekan Terapkan profil, tidak perlu mengulang dari nol.'}
           </span>
         </div>
+        {errorSimpan && (
+          <p
+            role="alert"
+            className="mt-3 rounded-xl bg-red-50 px-3.5 py-2.5 text-sm font-semibold text-red-800"
+          >
+            {errorSimpan}
+          </p>
+        )}
       </Card>
 
       {/* Jumlah hasil + reset */}
@@ -2362,6 +2395,22 @@ export function FormasiPage() {
           onTutup={() => setTampilBanding(false)}
         />
       )}
+
+      {/* Toast profil tersimpan (v2.58): pola toast yang sama
+          seperti toast XP di halaman materi, pil gelap di bawah
+          yang hilang sendiri setelah 3 detik. */}
+      <div
+        aria-live="polite"
+        className={`pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 transition-all duration-300 ${
+          toastSimpan
+            ? 'translate-y-0 opacity-100'
+            : 'translate-y-2 opacity-0'
+        }`}
+      >
+        <p className="rounded-full bg-ink px-4 py-2.5 text-sm font-bold text-white shadow-soft-lg">
+          Profil tersimpan.
+        </p>
+      </div>
 
       {/* Detail formasi sebagai pop-up (v2.26). */}
       {detailFormasi && (

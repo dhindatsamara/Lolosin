@@ -58,6 +58,13 @@
  * "Bayar manual via QRIS" dan alur klaim manual tidak berubah.
  * TIDAK ada jalur QRIS direct: QRIS tampil sendiri di dalam
  * popup Snap begitu aktivasi Midtrans selesai.
+ *
+ * v2.57: panel pending juga punya tombol "Batalkan pembayaran"
+ * (sekunder, teks merah) dengan konfirmasi sebaris dua langkah.
+ * Server membatalkan order itu di Midtrans dan menandainya
+ * 'cancel'; sesudah batal, panel hilang, muncul pesan singkat,
+ * dan user bebas membuat order baru. Bila order ternyata sudah
+ * lunas, yang tampil panel sukses seperti jalur resume.
  */
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -69,6 +76,7 @@ import {
   type PaymentClaim,
 } from '../lib/payments'
 import {
+  cancelMidtransTransaction,
   createMidtransTransaction,
   getMyLatestMidtransPayment,
   getMyPendingMidtransPayment,
@@ -347,6 +355,11 @@ export function PremiumPage() {
   const [checkingStatus, setCheckingStatus] = useState(false)
   /* Melanjutkan order pending yang sama (v2.53). */
   const [resuming, setResuming] = useState(false)
+  /* Membatalkan order pending (v2.57): konfirmasi sebaris dua
+     langkah, lalu pesan singkat sesudah batal. */
+  const [cancelling, setCancelling] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const [cancelNotice, setCancelNotice] = useState('')
 
   // Klaim pending + pembayaran otomatis pending + status premium
   // milik user (bila login).
@@ -412,6 +425,7 @@ export function PremiumPage() {
     setPayingId(pkg.id)
     setError('')
     setAutoOutcome(null)
+    setCancelNotice('')
     const created = await createMidtransTransaction(pkg.id)
     if (created.ok && created.alreadyPaid) {
       // Order pending untuk paket ini ternyata sudah lunas di
@@ -465,6 +479,7 @@ export function PremiumPage() {
     if (!pkg) return
     setResuming(true)
     setError('')
+    setConfirmCancel(false)
     const resumed = await resumeMidtransTransaction(pkg.id)
     if (resumed.ok && resumed.alreadyPaid) {
       setResuming(false)
@@ -497,6 +512,40 @@ export function PremiumPage() {
     if (outcome === 'success' || outcome === 'pending') {
       window.setTimeout(() => void refreshPremium(), 5000)
     }
+  }
+
+  /**
+   * Batalkan pembayaran pending (v2.57): server membatalkan
+   * order yang sama di Midtrans dan menandainya batal. Sesudah
+   * batal, panel pending hilang dan user bisa langsung membuat
+   * order baru. Bila server melaporkan order itu ternyata sudah
+   * lunas, tampilkan panel sukses seperti jalur resume.
+   */
+  async function handleCancel() {
+    if (!user || !pendingGateway || cancelling || resuming || payingId) {
+      return
+    }
+    const pkg = getPackage(pendingGateway.package)
+    if (!pkg) return
+    setCancelling(true)
+    setError('')
+    const result = await cancelMidtransTransaction(pkg.id)
+    setCancelling(false)
+    setConfirmCancel(false)
+    if (result.ok && result.alreadyPaid) {
+      setAutoOutcome({ outcome: 'success', pkg })
+      void refreshPremium()
+      return
+    }
+    if (!result.ok || !result.cancelled) {
+      setError(result.message ?? 'Pembatalan gagal, coba lagi ya.')
+      return
+    }
+    setPendingGateway(null)
+    setCancelNotice(
+      `Pembayaran ${pkg.label} ${formatRupiah(pendingGateway.amount)} sudah dibatalkan. Kamu bisa membuat pembayaran baru kapan saja.`,
+    )
+    void refreshPremium()
   }
 
   async function handlePaid() {
@@ -592,18 +641,62 @@ export function PremiumPage() {
               .
             </p>
           )}
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
               onClick={() => void handleResume()}
-              disabled={resuming || payingId !== null}
+              disabled={resuming || cancelling || payingId !== null}
               data-testid="tombol-lanjutkan-bayar"
             >
               {resuming
                 ? 'Membuka pembayaran...'
                 : 'Lanjutkan pembayaran'}
             </Button>
+            {confirmCancel ? (
+              <>
+                <span className="text-sm font-semibold text-ink/80">
+                  Yakin batalkan?
+                </span>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => void handleCancel()}
+                  disabled={cancelling}
+                  data-testid="tombol-ya-batalkan"
+                >
+                  {cancelling ? 'Membatalkan...' : 'Ya, batalkan'}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmCancel(false)}
+                  disabled={cancelling}
+                  data-testid="tombol-urungkan-batal"
+                >
+                  Urungkan
+                </Button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmCancel(true)}
+                disabled={resuming || cancelling || payingId !== null}
+                data-testid="tombol-batalkan-bayar"
+                className="rounded-xl px-4 py-2.5 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:pointer-events-none disabled:opacity-50"
+              >
+                Batalkan pembayaran
+              </button>
+            )}
           </div>
         </div>
+      )}
+
+      {cancelNotice && step === 'packages' && (
+        <p
+          className="mt-4 rounded-xl bg-primary-50 px-4 py-3 text-sm font-semibold text-primary-800"
+          data-testid="pesan-batal-bayar"
+        >
+          {cancelNotice}
+        </p>
       )}
 
       {error && (

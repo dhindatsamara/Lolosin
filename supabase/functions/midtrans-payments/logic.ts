@@ -15,6 +15,13 @@
  *     already_paid, premiumnya sendiri tetap urusan webhook.
  *   - Order yang sudah mati (expire/cancel/deny/failure) ditutup
  *     dan diganti order baru.
+ *
+ * v2.57 menambah keputusan pembatalan eksplisit oleh user
+ * (cancelPrecheck + cancelResultFromApi di bawah): order pending
+ * boleh dibatalkan user dari panel pending; status lokal hasil
+ * batal selalu salah satu nilai 'dead' yang sudah dikenal CHECK
+ * migrasi 029 ('cancel' untuk batal aktif), tidak ada nilai
+ * status baru.
  */
 
 /** Masa berlaku order Snap sejak dibuat: 24 jam (mengikuti masa
@@ -133,4 +140,80 @@ export function deadStatusForLocal(
     default:
       return 'failure'
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Pembatalan order pending oleh user (v2.57)                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Keputusan SEBELUM memanggil API cancel Midtrans, dari kelas
+ * status terakhir transaksi (hasil cek status):
+ *   - 'already_paid': transaksi ternyata sudah lunas. JANGAN
+ *     dibatalkan dan JANGAN ditandai apa pun; pemanggil
+ *     melaporkan already_paid, premium tetap urusan webhook.
+ *   - 'mark_local': transaksi sudah mati di sisi Midtrans
+ *     (expire/cancel/deny/failure), jadi tidak ada yang perlu
+ *     dibatalkan di sana; cukup tandai baris lokal mengikuti
+ *     status Midtrans-nya.
+ *   - 'call_api': masih pending, atau status tidak terjangkau
+ *     ('unknown'); API cancel yang memutuskan hasilnya.
+ */
+export type CancelPrecheck =
+  | { kind: 'already_paid' }
+  | {
+      kind: 'mark_local'
+      localStatus: 'expire' | 'cancel' | 'deny' | 'failure'
+    }
+  | { kind: 'call_api' }
+
+export function cancelPrecheck(
+  cls: MidtransStatusClass,
+  transactionStatus: unknown,
+): CancelPrecheck {
+  if (cls === 'paid') return { kind: 'already_paid' }
+  if (cls === 'dead') {
+    return {
+      kind: 'mark_local',
+      localStatus: deadStatusForLocal(transactionStatus),
+    }
+  }
+  return { kind: 'call_api' }
+}
+
+/**
+ * Hasil akhir dari jawaban API cancel Midtrans
+ * (POST /v2/{order_id}/cancel):
+ *   - 'cancelled': gateway mengonfirmasi transaksi berakhir
+ *     (status akhir kelas 'dead', umumnya 'cancel'); baris
+ *     lokal ditandai localStatus.
+ *   - 'already_paid': balapan dengan pembayaran: transaksi
+ *     ternyata sudah lunas. Baris lokal TIDAK ditandai batal.
+ *   - 'failed': jawaban tidak meyakinkan (HTTP bukan 2xx,
+ *     status masih pending, atau status tidak dikenal).
+ *     Pemanggil mengembalikan error jujur dan TIDAK menandai
+ *     baris lokal, supaya user bisa mencoba lagi.
+ */
+export type CancelApiResult =
+  | {
+      kind: 'cancelled'
+      localStatus: 'expire' | 'cancel' | 'deny' | 'failure'
+    }
+  | { kind: 'already_paid' }
+  | { kind: 'failed' }
+
+export function cancelResultFromApi(
+  httpStatus: number,
+  transactionStatus: unknown,
+  fraudStatus?: unknown,
+): CancelApiResult {
+  const cls = classifyMidtransStatus(transactionStatus, fraudStatus)
+  if (cls === 'paid') return { kind: 'already_paid' }
+  if (httpStatus >= 200 && httpStatus < 300 && cls === 'dead') {
+    return {
+      kind: 'cancelled',
+      localStatus: deadStatusForLocal(transactionStatus),
+    }
+  }
+  return { kind: 'failed' }
 }

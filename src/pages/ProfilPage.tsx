@@ -33,6 +33,7 @@ import {
   redeemCode,
 } from '../lib/redeem'
 import {
+  BETA_END,
   getPremiumStatus,
   isBetaActive,
   type PremiumStatus,
@@ -73,6 +74,156 @@ const SYNC_DOT_CLASS: Record<SyncStatus, string> = {
   synced: 'bg-primary-500',
   pending: 'bg-amber-500',
   inactive: 'bg-ink/30',
+}
+
+/**
+ * Label hari terakhir beta untuk tampilan (v2.59): BETA_END adalah
+ * 14 Des 2026 00:00 WITA, jadi hari terakhir user menikmati Premium
+ * Beta adalah 13 Des 2026. Dikurangi satu detik sebelum diformat
+ * supaya tanggal yang tampil "13 Des 2026", sesuai bunyi copy beta
+ * di seluruh app.
+ */
+const LABEL_AKHIR_BETA = formatTanggalIndonesia(
+  new Date(BETA_END.getTime() - 1000).toISOString(),
+)
+
+/** Paket berbayar yang terbaca dari pembayaran user sendiri. */
+type SumberPremium = 'skd' | 'monthly' | null
+
+/** Hasil turunan lencana status akun (v2.59), murni untuk tampilan. */
+interface LencanaStatusAkun {
+  premium: boolean
+  /** Label jenis: 'Premium Beta', 'Paket SKD', 'Bulanan', 'Kode hadiah'. */
+  jenisLabel: string | null
+  /** Keterangan berlaku: 'sampai 13 Des 2026' atau 'aktif selamanya'. */
+  sampaiLabel: string | null
+}
+
+/**
+ * Turunkan lencana status akun dari status premium EFEKTIF
+ * (v2.59). Keputusan premium atau tidak tetap dari getPremiumStatus
+ * di lib/premium.ts (is_premium hanya selama beta, atau
+ * premium_until di masa depan); fungsi ini hanya memberi label
+ * jenis dan masa berlaku untuk ditampilkan, bukan logika premium
+ * kedua. `sumber` adalah paket berbayar terakhir user (dari tabel
+ * payments atau payment_claims miliknya sendiri) dan hanya dipakai
+ * membedakan Bulanan dari kode hadiah; premium_until tahun 2099
+ * selalu Paket SKD (representasi lifetime, lihat lib/pricing.ts).
+ */
+function turunkanLencanaStatus(
+  status: PremiumStatus,
+  sumber: SumberPremium,
+): LencanaStatusAkun {
+  if (!status.premium) {
+    return { premium: false, jenisLabel: null, sampaiLabel: null }
+  }
+  if (status.premiumUntil) {
+    if (new Date(status.premiumUntil).getFullYear() >= 2099) {
+      return {
+        premium: true,
+        jenisLabel: 'Paket SKD',
+        sampaiLabel: 'aktif selamanya',
+      }
+    }
+    return {
+      premium: true,
+      jenisLabel:
+        sumber === 'monthly'
+          ? 'Bulanan'
+          : sumber === 'skd'
+            ? 'Paket SKD'
+            : 'Kode hadiah',
+      sampaiLabel: `sampai ${formatTanggalIndonesia(status.premiumUntil)}`,
+    }
+  }
+  // Premium hanya dari toggle beta (premiumUntil kosong).
+  return {
+    premium: true,
+    jenisLabel: 'Premium Beta',
+    sampaiLabel: `sampai ${LABEL_AKHIR_BETA}`,
+  }
+}
+
+/**
+ * Baca paket berbayar terakhir milik user sendiri (v2.59), untuk
+ * label jenis di lencana status: pembayaran gateway yang sudah
+ * lunas (tabel payments, migrasi 029) atau klaim QRIS manual yang
+ * sudah disetujui admin (tabel payment_claims, migrasi 011). Hanya
+ * baca, hanya baris sendiri (RLS memang membatasi begitu), dan
+ * tidak pernah melempar error: kegagalan apa pun dianggap tidak
+ * ada pembayaran, jadi labelnya jatuh ke kode hadiah. Paket
+ * Bulanan hanya diakui bila masa premiumnya masih masuk akal dari
+ * tanggal bayar (30 hari + tenggang), supaya perpanjangan dari
+ * kode sesudahnya tidak ikut berlabel Bulanan.
+ */
+async function ambilSumberPremium(
+  userId: string,
+  premiumUntil: string,
+): Promise<SumberPremium> {
+  if (!supabase) return null
+  try {
+    const [gateway, klaim] = await Promise.all([
+      supabase
+        .from('payments')
+        .select('package, created_at')
+        .eq('user_id', userId)
+        .in('status', ['settlement', 'capture'])
+        .order('created_at', { ascending: false })
+        .limit(1),
+      supabase
+        .from('payment_claims')
+        .select('package, created_at, verified_at')
+        .eq('user_id', userId)
+        .eq('status', 'approved')
+        .order('created_at', { ascending: false })
+        .limit(1),
+    ])
+    const kandidat: Array<{ paket: SumberPremium; waktu: number }> = []
+    const barisGateway = gateway.data?.[0] as
+      | { package?: unknown; created_at?: unknown }
+      | undefined
+    if (
+      barisGateway &&
+      (barisGateway.package === 'skd' ||
+        barisGateway.package === 'monthly') &&
+      typeof barisGateway.created_at === 'string'
+    ) {
+      kandidat.push({
+        paket: barisGateway.package,
+        waktu: Date.parse(barisGateway.created_at),
+      })
+    }
+    const barisKlaim = klaim.data?.[0] as
+      | { package?: unknown; created_at?: unknown; verified_at?: unknown }
+      | undefined
+    if (
+      barisKlaim &&
+      (barisKlaim.package === 'skd' || barisKlaim.package === 'monthly')
+    ) {
+      const waktuMentah =
+        typeof barisKlaim.verified_at === 'string'
+          ? barisKlaim.verified_at
+          : barisKlaim.created_at
+      if (typeof waktuMentah === 'string') {
+        kandidat.push({
+          paket: barisKlaim.package,
+          waktu: Date.parse(waktuMentah),
+        })
+      }
+    }
+    kandidat.sort((a, b) => b.waktu - a.waktu)
+    const terakhir = kandidat[0]
+    if (!terakhir || Number.isNaN(terakhir.waktu)) return null
+    if (terakhir.paket === 'skd') return 'skd'
+    // Bulanan: premium_until harus habis tidak jauh sesudah jendela
+    // 30 hari dari tanggal bayar; lebih jauh dari itu berarti masa
+    // aktifnya sekarang datang dari perpanjangan kode.
+    const batasWajar =
+      terakhir.waktu + 32 * 24 * 60 * 60 * 1000
+    return Date.parse(premiumUntil) <= batasWajar ? 'monthly' : null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -220,6 +371,31 @@ export default function ProfilPage() {
     null,
   )
 
+  // Paket berbayar terakhir user (v2.59), hanya untuk label jenis
+  // di lencana status akun. Lihat ambilSumberPremium.
+  const [sumberPremium, setSumberPremium] =
+    useState<SumberPremium>(null)
+
+  // Toast umpan balik klaim premium (v2.59): pola toast yang sama
+  // seperti toast XP di halaman materi dan toast simpan profil di
+  // halaman Formasi (pil gelap di bawah, hilang sendiri 3 detik).
+  // Tanpa ini, menyalakan Premium Beta cuma mengubah centang dan
+  // terasa seperti tidak terjadi apa-apa.
+  const [toastTeks, setToastTeks] = useState('')
+  const [toastTampil, setToastTampil] = useState(false)
+
+  useEffect(() => {
+    if (!toastTampil) return
+    const timer = setTimeout(() => setToastTampil(false), 3000)
+    return () => clearTimeout(timer)
+  }, [toastTampil, toastTeks])
+
+  /** Tampilkan toast umpan balik (pola toast app, lihat di atas). */
+  function tampilkanToast(teks: string) {
+    setToastTeks(teks)
+    setToastTampil(true)
+  }
+
   // Klaim pembayaran pending (v2.15): bila user sudah tap "Saya
   // sudah bayar" di /premium dan admin belum memprosesnya, Profil
   // menampilkan statusnya di blok Premium.
@@ -318,6 +494,32 @@ export default function ProfilPage() {
       cancelled = true
     }
   }, [authLoading, user])
+
+  // Sumber paket berbayar (v2.59): hanya dicari bila premium_until
+  // aktif dan bukan lifetime, untuk label jenis di lencana status.
+  // Gagal baca tidak fatal: label jatuh ke kode hadiah.
+  const premiumUntilAktif = premiumStatus?.premiumUntil ?? null
+  useEffect(() => {
+    if (!user || !premiumUntilAktif) {
+      setSumberPremium(null)
+      return
+    }
+    if (new Date(premiumUntilAktif).getFullYear() >= 2099) {
+      setSumberPremium(null)
+      return
+    }
+    let cancelled = false
+    ambilSumberPremium(user.id, premiumUntilAktif)
+      .then((sumber) => {
+        if (!cancelled) setSumberPremium(sumber)
+      })
+      .catch(() => {
+        // Abaikan, label jenis cukup jatuh ke kode hadiah.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [user, premiumUntilAktif])
 
   // Dirty tracking: bandingkan draft dengan nilai tersimpan.
   // Username dibandingkan setelah normalisasi (trim + huruf kecil),
@@ -469,6 +671,23 @@ export default function ProfilPage() {
     try {
       const updated = await updateMyProfile({ is_premium: checked })
       setProfile(updated)
+      // Segarkan status efektif (v2.59) supaya lencana status akun
+      // dan baris masa berlaku ikut berubah seketika, tanpa reload.
+      const fresh = await getPremiumStatus(user?.id)
+      setPremiumStatus(fresh)
+      if (checked) {
+        tampilkanToast(
+          fresh.premiumUntil
+            ? `Premium kamu menyala, berlaku sampai ${formatTanggalIndonesia(fresh.premiumUntil)}.`
+            : `Premium Beta menyala, berlaku sampai ${LABEL_AKHIR_BETA}.`,
+        )
+      } else {
+        tampilkanToast(
+          fresh.premium
+            ? 'Premium Beta dimatikan. Premium dari paket atau kodemu masih aktif.'
+            : 'Premium Beta dimatikan.',
+        )
+      }
     } catch (err) {
       // Bila kolom is_premium belum ada, pesannya sudah jelas:
       // "Jalankan dulu migrasi 003 di SQL Editor". Toggle kembali ke
@@ -506,6 +725,11 @@ export default function ProfilPage() {
         setRedeemInput('')
         const fresh = await getPremiumStatus(user?.id)
         setPremiumStatus(fresh)
+        // Toast tegas (v2.59): penukaran kode terasa tersimpan,
+        // bukan cuma tulisan kecil di bawah kolom kode.
+        tampilkanToast(
+          `Kode berhasil ditukar. ${daysPart}${untilPart}.`,
+        )
       } else {
         setRedeemError(
           result.message ?? REDEEM_ERROR_MESSAGES.unknown,
@@ -551,6 +775,14 @@ export default function ProfilPage() {
   if (!profile) {
     return <Navigate to="/auth" replace />
   }
+
+  // Lencana status akun (v2.59): diturunkan dari status premium
+  // efektif lib/premium.ts. Null selama status belum terbaca atau
+  // gagal dibaca; kartu identitas menampilkan penanda netral dulu.
+  const lencanaStatus =
+    premiumStatus && premiumStatus.checked
+      ? turunkanLencanaStatus(premiumStatus, sumberPremium)
+      : null
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-3">
@@ -623,6 +855,43 @@ export default function ProfilPage() {
               <p className="mt-0.5 text-sm font-medium break-all text-ink/60">
                 {user.email ?? '-'}
               </p>
+              {/* Lencana status akun (v2.59): selalu terlihat di
+                  kartu identitas, Premium dengan jenis + masa
+                  berlakunya, atau Free dengan tautan kecil ke
+                  halaman Premium. Teksnya sengaja tidak memakai
+                  frasa baris masa berlaku di blok Premium supaya
+                  tiap keterangan tampil satu kali. */}
+              <div
+                className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1"
+                data-testid="lencana-status-akun"
+              >
+                {lencanaStatus === null ? (
+                  <span className="text-xs font-semibold text-ink/50">
+                    Status akun lagi dicek...
+                  </span>
+                ) : lencanaStatus.premium ? (
+                  <>
+                    <span className="inline-flex items-center rounded-full bg-primary-600 px-2.5 py-0.5 text-xs font-extrabold text-white">
+                      Premium · {lencanaStatus.jenisLabel}
+                    </span>
+                    <span className="text-xs font-bold text-primary-700">
+                      {lencanaStatus.sampaiLabel}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="inline-flex items-center rounded-full bg-ink/10 px-2.5 py-0.5 text-xs font-extrabold text-ink/70">
+                      Free
+                    </span>
+                    <Link
+                      to="/premium"
+                      className="text-xs font-bold text-primary-700 underline"
+                    >
+                      Lihat paket Premium
+                    </Link>
+                  </>
+                )}
+              </div>
             </div>
           </Card>
 
@@ -827,6 +1096,17 @@ export default function ProfilPage() {
                   Beta tidak aktif lagi.
                 </p>
               )}
+              {/* Baris status Premium Beta (v2.59): dulu menyalakan
+                  toggle cuma mengubah centang, tanpa keterangan apa
+                  pun. Baris premium_until di bawah tetap satu-satunya
+                  pembawa frasa masa berlaku paket/kode. */}
+              {isBetaActive() &&
+                profile.is_premium &&
+                !premiumStatus?.premiumUntil && (
+                  <p className="mt-1.5 text-sm font-semibold text-primary-700">
+                    Premium Beta aktif sampai {LABEL_AKHIR_BETA}.
+                  </p>
+                )}
               {premiumStatus?.premiumUntil && (
                 <p className="mt-1.5 text-sm font-semibold text-primary-700">
                   Premium aktif sampai{' '}
@@ -960,6 +1240,25 @@ export default function ProfilPage() {
               </Button>
             </div>
           </Card>
+        </div>
+      )}
+
+      {/* Toast umpan balik klaim premium (v2.59): pola toast app
+          yang sama seperti toast XP di halaman materi dan toast
+          simpan profil di halaman Formasi. bottom-24 supaya tidak
+          menabrak bar simpan perubahan yang sticky di bawah. */}
+      {toastTeks && (
+        <div
+          aria-live="polite"
+          className={`pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 transition-all duration-300 ${
+            toastTampil
+              ? 'translate-y-0 opacity-100'
+              : 'translate-y-2 opacity-0'
+          }`}
+        >
+          <p className="rounded-full bg-ink px-4 py-2.5 text-sm font-bold text-white shadow-soft-lg">
+            {toastTeks}
+          </p>
         </div>
       )}
 
