@@ -78,8 +78,14 @@ function main() {
   const outDir = join(repoRoot, 'supabase', 'migrations')
 
   const bank = JSON.parse(readFileSync(args.bank, 'utf8'))
+  // v2.55 (3 Des 2026): soal ter-hold di bank kanonik (bidang "hold")
+  // dikecualikan dari seed, sejalan dengan chunk app: server tidak
+  // boleh bisa menilai soal yang sedang tidak beredar.
   const keyed = bank
-    .filter((q) => q && typeof q.id === 'string' && OPSI.includes(q.kunci))
+    .filter(
+      (q) =>
+        q && typeof q.id === 'string' && OPSI.includes(q.kunci) && !q.hold,
+    )
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   if (keyed.length === 0) throw new Error('Tidak ada soal berkunci di bank.')
 

@@ -29,8 +29,15 @@ OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 def main() -> None:
     with open(SRC, encoding="utf-8") as f:
         bank = json.load(f)
+    # v2.55 (3 Des 2026): soal berpenanda "hold": true di bank kanonik
+    # (cacat struktural: tanpa kunci / opsi cacat / tanpa pembahasan,
+    # daftar di cpns/bank-soal/hold-list-v255.json) TIDAK ikut ditulis
+    # ke chunk, jadi tidak tampil di jalur mana pun. Hold dicabut dengan
+    # menghapus penanda di bank lalu menjalankan ulang script ini.
+    aktif = [q for q in bank if not q.get("hold")]
+    print(f"soal ter-hold (dilewati): {len(bank) - len(aktif)}")
     by_materi: dict[str, list] = {}
-    for q in bank:
+    for q in aktif:
         by_materi.setdefault(q["materi"], []).append(q)
 
     os.makedirs(OUT_DIR, exist_ok=True)

@@ -7,9 +7,14 @@
  * konektor GitHub). Satu-satunya cara memperbarui bank soal: jalankan
  * script itu, lalu rebuild. Lihat README.
  *
- * Aturan penting: soal dengan `kunci === null` (621 soal tanpa kunci)
- * DIKECUALIKAN dari semua pool kuis. Semua fungsi di sini bekerja di atas
- * `QUIZABLE_QUESTIONS`, bukan `QUESTIONS` mentah.
+ * Aturan penting: soal dengan `kunci === null` DIKECUALIKAN dari semua
+ * pool kuis. Semua fungsi di sini bekerja di atas `QUIZABLE_QUESTIONS`,
+ * bukan `QUESTIONS` mentah. Sejak v2.55 (3 Des 2026) chunk sendiri
+ * hanya memuat soal siap pakai: soal cacat struktural berpenanda hold
+ * di bank kanonik (tanpa kunci, opsi cacat, tanpa pembahasan; daftar
+ * di cpns/bank-soal/hold-list-v255.json) disaring oleh
+ * scripts/split-questions.py, jadi filter kunci di sini tinggal
+ * jaring pengaman.
  */
 const chunkModules = import.meta.glob<{ default: unknown }>(
   '../data/questions/*.json',
@@ -67,7 +72,8 @@ export const QUESTIONS: Question[] = rawQuestions as unknown as Question[]
 
 /**
  * Soal yang boleh dipakai di kuis: hanya yang punya kunci jawaban.
- * Soal tanpa kunci (621 soal) tidak pernah masuk pool ini.
+ * Soal tanpa kunci tidak pernah masuk pool ini (dan sejak v2.55
+ * sudah tidak ada di chunk sama sekali karena tersaring sebagai hold).
  */
 export const QUIZABLE_QUESTIONS: Question[] = QUESTIONS.filter(
   (q) => q.kunci !== null,

@@ -46,6 +46,18 @@
  * hanya lewat webhook server sesudah pembayaran diterima, jadi
  * teks sesudah popup tidak menjanjikan aktif instan: status
  * pending ditampilkan sebagai menunggu pembayaran.
+ *
+ * v2.53: order pending DILANJUTKAN, bukan digandakan. Panel
+ * pembayaran pending kini menampilkan batas waktu order dan
+ * tombol "Lanjutkan pembayaran" yang membuka token Snap order
+ * yang sama (server melanjutkan order itu selama masih pending
+ * dan belum kedaluwarsa). Label tombol utama kedua kartu
+ * diseragamkan menjadi "Gas Premium" (permintaan Dhinda 3 Des:
+ * tidak boleh "Bayar Otomatis"), dan kalimat pembuka halaman
+ * tidak lagi memakai frasa "bayar otomatis". Tombol sekunder
+ * "Bayar manual via QRIS" dan alur klaim manual tidak berubah.
+ * TIDAK ada jalur QRIS direct: QRIS tampil sendiri di dalam
+ * popup Snap begitu aktivasi Midtrans selesai.
  */
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -62,6 +74,7 @@ import {
   getMyPendingMidtransPayment,
   isMidtransConfigured,
   payWithSnap,
+  resumeMidtransTransaction,
   type MidtransPayment,
   type SnapOutcome,
 } from '../lib/midtrans'
@@ -332,6 +345,8 @@ export function PremiumPage() {
   const [pendingGateway, setPendingGateway] =
     useState<MidtransPayment | null>(null)
   const [checkingStatus, setCheckingStatus] = useState(false)
+  /* Melanjutkan order pending yang sama (v2.53). */
+  const [resuming, setResuming] = useState(false)
 
   // Klaim pending + pembayaran otomatis pending + status premium
   // milik user (bila login).
@@ -398,6 +413,15 @@ export function PremiumPage() {
     setError('')
     setAutoOutcome(null)
     const created = await createMidtransTransaction(pkg.id)
+    if (created.ok && created.alreadyPaid) {
+      // Order pending untuk paket ini ternyata sudah lunas di
+      // Midtrans (v2.53): tidak ada popup, premium diaktifkan
+      // webhook. Tampilkan panel sukses dan segarkan status.
+      setPayingId(null)
+      setAutoOutcome({ outcome: 'success', pkg })
+      void refreshPremium()
+      return
+    }
     if (!created.ok || !created.token) {
       setPayingId(null)
       setError(
@@ -421,6 +445,54 @@ export function PremiumPage() {
     setAutoOutcome({ outcome, pkg })
     // Segarkan status sekarang, dan sekali lagi beberapa detik
     // kemudian untuk menangkap webhook yang baru sampai.
+    void refreshPremium()
+    if (outcome === 'success' || outcome === 'pending') {
+      window.setTimeout(() => void refreshPremium(), 5000)
+    }
+  }
+
+  /**
+   * Lanjutkan pembayaran pending (v2.53): minta server token
+   * order pending yang SAMA (bukan order baru), lalu buka popup
+   * Snap-nya lagi. Nomor VA dan batas waktu order tidak berubah.
+   * Bila server melaporkan order itu sudah lunas, tampilkan
+   * panel sukses; bila order ternyata sudah mati, server membuat
+   * order baru dan token barunya yang dibuka.
+   */
+  async function handleResume() {
+    if (!user || !pendingGateway || resuming || payingId) return
+    const pkg = getPackage(pendingGateway.package)
+    if (!pkg) return
+    setResuming(true)
+    setError('')
+    const resumed = await resumeMidtransTransaction(pkg.id)
+    if (resumed.ok && resumed.alreadyPaid) {
+      setResuming(false)
+      setAutoOutcome({ outcome: 'success', pkg })
+      void refreshPremium()
+      return
+    }
+    if (!resumed.ok || !resumed.token) {
+      setResuming(false)
+      setError(
+        resumed.message ?? 'Pembayaran gagal dilanjutkan, coba lagi ya.',
+      )
+      return
+    }
+    let outcome: SnapOutcome
+    try {
+      outcome = await payWithSnap(resumed.token)
+    } catch (err) {
+      setResuming(false)
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Snap gagal dimuat, coba lagi ya.',
+      )
+      return
+    }
+    setResuming(false)
+    setAutoOutcome({ outcome, pkg })
     void refreshPremium()
     if (outcome === 'success' || outcome === 'pending') {
       window.setTimeout(() => void refreshPremium(), 5000)
@@ -462,7 +534,7 @@ export function PremiumPage() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink/70">
             {autoAvailable
-              ? 'Semua fitur pendalaman kebuka semua. Bayar otomatis lewat transfer bank atau e-wallet, premium aktif sendiri begitu pembayaranmu diterima, atau bayar manual lewat QRIS bila kamu lebih suka.'
+              ? 'Semua fitur pendalaman kebuka semua. Bayar lewat transfer bank atau e-wallet, premium aktif sendiri begitu pembayaranmu diterima, atau bayar manual lewat QRIS bila kamu lebih suka.'
               : 'Semua fitur pendalaman kebuka semua. Bayar lewat QRIS, tanpa kartu kredit, premium aktif begitu admin verifikasi. Semudah scan, bayar, beres.'}
           </p>
           <p className="mt-3 w-fit rounded-2xl rounded-bl-sm bg-primary-50 px-4 py-2 text-sm font-semibold text-primary-800">
@@ -508,6 +580,29 @@ export function PremiumPage() {
             diterima, premium aktif otomatis, tanpa perlu
             konfirmasi manual. Order: {pendingGateway.order_id}.
           </p>
+          {pendingGateway.expires_at && (
+            <p className="mt-1 text-sm font-semibold text-ink/80">
+              Batas waktunya:{' '}
+              {formatTanggalIndonesia(pendingGateway.expires_at)}{' '}
+              pukul{' '}
+              {new Date(pendingGateway.expires_at).toLocaleTimeString(
+                'id-ID',
+                { hour: '2-digit', minute: '2-digit' },
+              )}
+              .
+            </p>
+          )}
+          <div className="mt-3">
+            <Button
+              onClick={() => void handleResume()}
+              disabled={resuming || payingId !== null}
+              data-testid="tombol-lanjutkan-bayar"
+            >
+              {resuming
+                ? 'Membuka pembayaran...'
+                : 'Lanjutkan pembayaran'}
+            </Button>
+          </div>
         </div>
       )}
 
@@ -752,9 +847,7 @@ export function PremiumPage() {
                         ? 'Menunggu verifikasi'
                         : payingId === pkg.id
                           ? 'Menyiapkan pembayaran...'
-                          : pkg.hero
-                            ? 'Gas jadi Premium'
-                            : 'Bayar Otomatis'}
+                          : 'Gas Premium'}
                     </Button>
                     <Button
                       onClick={() => handleBuy(pkg)}
@@ -776,9 +869,7 @@ export function PremiumPage() {
                   >
                     {pendingClaim !== null
                       ? 'Menunggu verifikasi'
-                      : pkg.hero
-                        ? 'Gas jadi Premium'
-                        : 'Coba Bulanan dulu'}
+                      : 'Gas Premium'}
                   </Button>
                 )}
               </Card>
@@ -791,7 +882,7 @@ export function PremiumPage() {
             aktif begitu disetujui admin dan tetap berlaku setelah
             beta berakhir.
             {autoAvailable &&
-              ' Pembayaran otomatis lewat transfer VA bank dan GoPay; premium aktif sendiri begitu pembayaran diterima, tanpa menunggu verifikasi admin.'}
+              ' Pembayaran lewat transfer VA bank dan GoPay; premium aktif sendiri begitu pembayaran diterima, tanpa menunggu verifikasi admin.'}
           </p>
 
           {/* Perbandingan Gratis vs Premium (pindahan dari beranda,

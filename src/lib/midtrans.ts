@@ -18,6 +18,12 @@
  * terkonfigurasi dan halaman Premium menyembunyikan tombol
  * otomatis dengan anggun; jalur manual tetap tampil.
  *
+ * v2.53: server melanjutkan order pending yang sama (resume).
+ * createMidtransTransaction dan resumeMidtransTransaction sama-
+ * sama bisa mengembalikan token order lama bertanda resumed,
+ * atau penanda alreadyPaid bila order itu ternyata sudah lunas;
+ * order basi tidak lagi menumpuk setiap user menutup popup.
+ *
  * Semua fungsi aman saat Supabase belum terkonfigurasi dan tidak
  * pernah melempar error.
  */
@@ -79,6 +85,9 @@ export interface MidtransPayment {
   channel: string | null
   premium_applied_at: string | null
   paid_at: string | null
+  /** Batas waktu pembayaran (v2.53, migrasi 030); null untuk
+   *  baris lama atau bila migrasi belum dijalankan. */
+  expires_at: string | null
   created_at: string
   updated_at: string
 }
@@ -88,6 +97,16 @@ export interface CreateTransactionResult {
   ok: boolean
   token?: string
   orderId?: string
+  /** True bila yang dikembalikan adalah order pending yang sama
+   *  (resume v2.53), bukan order baru. */
+  resumed?: boolean
+  /** True bila order pending user ternyata sudah lunas di
+   *  Midtrans; tidak ada token karena tidak ada yang perlu
+   *  dibuka, premium sedang diaktifkan webhook. */
+  alreadyPaid?: boolean
+  /** Batas waktu pembayaran order ini (ISO), bila server
+   *  menyertakannya. */
+  expiresAt?: string | null
   /** Pesan ramah saat gagal. */
   message?: string
   /** True bila Edge Function belum ter-deploy. */
@@ -107,11 +126,12 @@ function isNotDeployedError(error: unknown): boolean {
 }
 
 /**
- * Minta Edge Function midtrans-payments membuat transaksi Snap
- * untuk paket ini. Server yang menetapkan harga; fungsi ini
- * hanya mengirim package_id. Tidak pernah melempar error.
+ * Panggil satu aksi Edge Function midtrans-payments dan petakan
+ * jawabannya. Server yang menetapkan harga; helper ini hanya
+ * mengirim action + package_id. Tidak pernah melempar error.
  */
-export async function createMidtransTransaction(
+async function invokePaymentsAction(
+  action: 'create_transaction' | 'resume_transaction',
   packageId: PackageId,
 ): Promise<CreateTransactionResult> {
   if (!isSupabaseConfigured() || !supabase) {
@@ -120,7 +140,7 @@ export async function createMidtransTransaction(
   try {
     const { data, error } = await supabase.functions.invoke(
       'midtrans-payments',
-      { body: { action: 'create_transaction', package_id: packageId } },
+      { body: { action, package_id: packageId } },
     )
     if (error) {
       return {
@@ -133,14 +153,36 @@ export async function createMidtransTransaction(
       ok?: unknown
       token?: unknown
       order_id?: unknown
+      resumed?: unknown
+      already_paid?: unknown
+      expires_at?: unknown
       error?: unknown
+    }
+    if (payload.ok === true && payload.already_paid === true) {
+      return {
+        ok: true,
+        alreadyPaid: true,
+        orderId:
+          typeof payload.order_id === 'string'
+            ? payload.order_id
+            : undefined,
+      }
     }
     if (
       payload.ok === true &&
       typeof payload.token === 'string' &&
       typeof payload.order_id === 'string'
     ) {
-      return { ok: true, token: payload.token, orderId: payload.order_id }
+      return {
+        ok: true,
+        token: payload.token,
+        orderId: payload.order_id,
+        resumed: payload.resumed === true,
+        expiresAt:
+          typeof payload.expires_at === 'string'
+            ? payload.expires_at
+            : null,
+      }
     }
     return {
       ok: false,
@@ -156,6 +198,31 @@ export async function createMidtransTransaction(
       notDeployed: isNotDeployedError(err),
     }
   }
+}
+
+/**
+ * Minta Edge Function midtrans-payments menyiapkan transaksi
+ * Snap untuk paket ini. Sejak v2.53 server melanjutkan order
+ * pending yang sama bila masih hidup (token yang sama dibuka
+ * ulang), jadi hasil bisa bertanda resumed.
+ */
+export async function createMidtransTransaction(
+  packageId: PackageId,
+): Promise<CreateTransactionResult> {
+  return invokePaymentsAction('create_transaction', packageId)
+}
+
+/**
+ * Lanjutkan pembayaran pending untuk paket ini (tombol
+ * "Lanjutkan pembayaran" di panel pending halaman Premium).
+ * Semantik server identik dengan createMidtransTransaction:
+ * token order pending yang sama dikembalikan selama order itu
+ * masih pending dan belum kedaluwarsa.
+ */
+export async function resumeMidtransTransaction(
+  packageId: PackageId,
+): Promise<CreateTransactionResult> {
+  return invokePaymentsAction('resume_transaction', packageId)
 }
 
 /* ---------------------------------------------------------------- */
@@ -259,30 +326,64 @@ function isMissingTableError(error: { code?: string; message?: string }): boolea
 }
 
 const PAYMENT_COLUMNS =
+  'id, order_id, package, amount, status, payment_type, channel, premium_applied_at, paid_at, expires_at, created_at, updated_at'
+
+/** Kolom sebelum migrasi 030 (tanpa expires_at). */
+const PAYMENT_COLUMNS_LEGACY =
   'id, order_id, package, amount, status, payment_type, channel, premium_applied_at, paid_at, created_at, updated_at'
 
+/** True bila error menandakan kolom expires_at belum ada. */
+function isMissingExpiresColumn(error: {
+  code?: string
+  message?: string
+}): boolean {
+  const message = (error.message ?? '').toLowerCase()
+  return (
+    message.includes('expires_at') &&
+    (message.includes('column') || error.code === '42703')
+  )
+}
+
 /**
- * Pembayaran otomatis pending terbaru milik user (untuk banner
- * "ada pembayaran yang belum selesai" di halaman Premium).
- * Hasil null berarti tidak ada; tabel yang belum ada juga null.
+ * Satu pembayaran milik user: 'pending' = pending terbaru,
+ * 'latest' = terbaru apa pun statusnya. Bila kolom expires_at
+ * belum ada (migrasi 030 belum jalan), query diulang dengan
+ * kolom lama dan expires_at diisi null.
  */
-export async function getMyPendingMidtransPayment(
-  userId: string | null | undefined,
+async function queryMyPayment(
+  userId: string,
+  mode: 'pending' | 'latest',
 ): Promise<MidtransPayment | null> {
-  if (!userId) return null
   if (!isSupabaseConfigured() || !supabase) return null
-  try {
-    const { data, error } = await supabase
+  const client = supabase
+  const run = (columns: string) => {
+    let query = client
       .from('payments')
-      .select(PAYMENT_COLUMNS)
+      .select(columns)
       .eq('user_id', userId)
-      .eq('status', 'pending')
+    if (mode === 'pending') query = query.eq('status', 'pending')
+    return query
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle()
+  }
+  try {
+    const first = await run(PAYMENT_COLUMNS)
+    let data: unknown = first.data
+    let error = first.error
+    if (error && isMissingExpiresColumn(error)) {
+      const retry = await run(PAYMENT_COLUMNS_LEGACY)
+      error = retry.error
+      data = retry.data
+        ? {
+            ...(retry.data as unknown as Record<string, unknown>),
+            expires_at: null,
+          }
+        : retry.data
+    }
     if (error) {
       if (!isMissingTableError(error)) {
-        console.error('getMyPendingMidtransPayment gagal', error)
+        console.error('queryMyPayment gagal', error)
       }
       return null
     }
@@ -293,6 +394,18 @@ export async function getMyPendingMidtransPayment(
 }
 
 /**
+ * Pembayaran otomatis pending terbaru milik user (untuk banner
+ * "ada pembayaran yang belum selesai" di halaman Premium).
+ * Hasil null berarti tidak ada; tabel yang belum ada juga null.
+ */
+export async function getMyPendingMidtransPayment(
+  userId: string | null | undefined,
+): Promise<MidtransPayment | null> {
+  if (!userId) return null
+  return queryMyPayment(userId, 'pending')
+}
+
+/**
  * Pembayaran otomatis terbaru milik user apa pun statusnya
  * (untuk menampilkan status terakhir sesudah popup Snap).
  */
@@ -300,23 +413,5 @@ export async function getMyLatestMidtransPayment(
   userId: string | null | undefined,
 ): Promise<MidtransPayment | null> {
   if (!userId) return null
-  if (!isSupabaseConfigured() || !supabase) return null
-  try {
-    const { data, error } = await supabase
-      .from('payments')
-      .select(PAYMENT_COLUMNS)
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-    if (error) {
-      if (!isMissingTableError(error)) {
-        console.error('getMyLatestMidtransPayment gagal', error)
-      }
-      return null
-    }
-    return (data as MidtransPayment | null) ?? null
-  } catch {
-    return null
-  }
+  return queryMyPayment(userId, 'latest')
 }

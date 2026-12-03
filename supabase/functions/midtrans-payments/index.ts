@@ -1,18 +1,37 @@
 /**
- * Edge Function Lolosin: midtrans-payments (v2.52).
+ * Edge Function Lolosin: midtrans-payments (v2.53).
  *
  * Satu-satunya pembuat transaksi pembayaran otomatis Midtrans.
  * Aksi (POST JSON { action, ...params }):
  *   - create_transaction { package_id }: buat transaksi Snap
- *     untuk user yang login. Harga diambil dari peta harga
+ *     untuk user yang login, ATAU lanjutkan order pending yang
+ *     sama (lihat resume di bawah). Harga diambil dari peta harga
  *     SERVER di bawah (salinan src/lib/pricing.ts, sumber harga
  *     tunggal app); nominal dari klien TIDAK pernah dipercaya
- *     dan tidak dibaca sama sekali. Baris payments berstatus
- *     pending dibuat dulu, lalu Snap API Midtrans produksi
- *     dipanggil; snap token + order_id dikembalikan ke app
- *     untuk membuka popup Snap. Premium TIDAK diaktifkan di
- *     sini: pengaktifan hanya oleh midtrans-webhook sesudah
- *     notifikasi settlement yang tanda tangannya sah.
+ *     dan tidak dibaca sama sekali.
+ *   - resume_transaction { package_id }: penegasan aksi di atas
+ *     untuk tombol "Lanjutkan pembayaran" di panel pending
+ *     halaman Premium; perilaku get-or-create-nya identik.
+ *
+ * RESUME ORDER PENDING (v2.53): sebelum membuat order baru,
+ * fungsi mencari baris payments pending milik user untuk paket
+ * yang sama yang punya snap_token dan belum kedaluwarsa
+ * (keputusan murninya di logic.ts, teruji unit). Status terakhir
+ * order itu ditanyakan ke Midtrans:
+ *   - masih pending: token Snap order ITU dikembalikan
+ *     (snap_token + snap_redirect_url disimpan sejak pembuatan,
+ *     migrasi 029 + 030), popup membuka transaksi yang sama,
+ *     nomor VA dan batas waktunya tidak berubah.
+ *   - sudah lunas (settlement/capture): TIDAK dibuat order baru
+ *     dan token tidak dibuka ulang; pemanggil menerima penanda
+ *     already_paid. Premium tetap hanya diaktifkan webhook.
+ *   - sudah mati (expire/cancel/deny): baris ditutup mengikuti
+ *     status Midtrans, lalu order baru dibuat.
+ *   - status Midtrans tidak terjangkau: jatuh ke batas waktu
+ *     lokal di baris (expires_at); belum lewat berarti resume.
+ * Premium TIDAK diaktifkan di sini: pengaktifan hanya oleh
+ * midtrans-webhook sesudah notifikasi settlement yang tanda
+ * tangannya sah.
  *
  * Keamanan: request WAJIB membawa JWT user (verify_jwt di
  * dashboard HARUS tetap AKTIF untuk fungsi ini, bedakan dengan
@@ -27,6 +46,14 @@
  */
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import {
+  classifyMidtransStatus,
+  deadStatusForLocal,
+  pickResumableSnapRow,
+  snapExpiresAt,
+  type MidtransStatusClass,
+  type PendingPaymentLike,
+} from './logic.ts'
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -36,6 +63,7 @@ const CORS_HEADERS = {
 }
 
 const SNAP_API_URL = 'https://app.midtrans.com/snap/v1/transactions'
+const STATUS_API_BASE = 'https://api.midtrans.com/v2'
 
 /**
  * Harga server per paket (rupiah). WAJIB sama dengan
@@ -87,6 +115,322 @@ function isMissingPaymentsTable(error: {
   return message.includes('payments') && message.includes('relation')
 }
 
+/** True bila error menandakan kolom migrasi 030 belum ada. */
+function isMissingResumeColumn(error: {
+  code?: string
+  message?: string
+}): boolean {
+  const message = (error.message ?? '').toLowerCase()
+  return (
+    (message.includes('snap_redirect_url') ||
+      message.includes('expires_at')) &&
+    (message.includes('column') || error.code === '42703')
+  )
+}
+
+type SupabaseClient = ReturnType<typeof createClient>
+
+/**
+ * Ambil baris pending terbaru milik user (semua paket, penyaringan
+ * per paket dilakukan logic.pickResumableSnapRow). Bila kolom
+ * migrasi 030 belum ada, jatuh ke kolom dasar v2.52 (resume tetap
+ * jalan dari snap_token, expires_at dianggap kosong).
+ */
+async function fetchPendingRows(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<PendingPaymentLike[]> {
+  const full = await supabase
+    .from('payments')
+    .select(
+      'id, order_id, package, status, snap_token, snap_redirect_url, expires_at, created_at',
+    )
+    .eq('user_id', userId)
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false })
+    .limit(10)
+  if (!full.error) {
+    return (full.data ?? []) as unknown as PendingPaymentLike[]
+  }
+  if (!isMissingResumeColumn(full.error)) {
+    if (!isMissingPaymentsTable(full.error)) {
+      console.error('midtrans-payments: gagal membaca payments', full.error)
+    }
+    return []
+  }
+  const basic = await supabase
+    .from('payments')
+    .select('id, order_id, package, status, snap_token, created_at')
+    .eq('user_id', userId)
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false })
+    .limit(10)
+  if (basic.error) return []
+  return ((basic.data ?? []) as Record<string, unknown>[]).map((r) => ({
+    id: String(r.id),
+    order_id: String(r.order_id),
+    package: String(r.package),
+    status: String(r.status),
+    snap_token: typeof r.snap_token === 'string' ? r.snap_token : null,
+    snap_redirect_url: null,
+    expires_at: null,
+    created_at: String(r.created_at),
+  }))
+}
+
+/** Tanyakan status terakhir satu order ke Midtrans. Kegagalan
+ *  jaringan/HTTP menghasilkan kelas 'unknown' (keputusan lokal). */
+async function checkMidtransStatus(
+  orderId: string,
+  serverKey: string,
+): Promise<{ cls: MidtransStatusClass; transactionStatus: string }> {
+  try {
+    const basic = btoa(`${serverKey}:`)
+    const res = await fetch(
+      `${STATUS_API_BASE}/${encodeURIComponent(orderId)}/status`,
+      {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+          Authorization: `Basic ${basic}`,
+        },
+      },
+    )
+    if (res.status < 200 || res.status >= 300) {
+      return { cls: 'unknown', transactionStatus: '' }
+    }
+    const body = (await res.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >
+    const transactionStatus =
+      typeof body.transaction_status === 'string'
+        ? body.transaction_status
+        : ''
+    return {
+      cls: classifyMidtransStatus(transactionStatus, body.fraud_status),
+      transactionStatus,
+    }
+  } catch {
+    return { cls: 'unknown', transactionStatus: '' }
+  }
+}
+
+/** Hasil get-or-create transaksi Snap untuk dikembalikan ke app. */
+interface SnapOrderResult {
+  status: number
+  body: Record<string, unknown>
+}
+
+/**
+ * Inti kedua aksi: lanjutkan order pending yang masih hidup bila
+ * ada, selain itu buat order baru persis seperti v2.52 (baris
+ * pending dulu, lalu Snap API; token + redirect + batas waktu
+ * disimpan ke baris untuk resume berikutnya).
+ */
+async function getOrCreateSnapOrder(args: {
+  supabase: SupabaseClient
+  serverKey: string
+  callerId: string
+  callerEmail: string | null
+  packageId: string
+}): Promise<SnapOrderResult> {
+  const { supabase, serverKey, callerId, callerEmail, packageId } = args
+  const pkg = SERVER_PACKAGES[packageId]
+  const now = new Date()
+
+  // 1) Cari kandidat resume.
+  const rows = await fetchPendingRows(supabase, callerId)
+  const candidate = pickResumableSnapRow(rows, packageId, now)
+  if (candidate) {
+    const check = await checkMidtransStatus(candidate.order_id, serverKey)
+    if (check.cls === 'resumable' || check.cls === 'unknown') {
+      // Masih pending di Midtrans, atau Midtrans tidak terjangkau
+      // dan batas waktu lokal belum lewat: buka token yang sama.
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          resumed: true,
+          order_id: candidate.order_id,
+          token: candidate.snap_token,
+          redirect_url: candidate.snap_redirect_url ?? null,
+          expires_at: candidate.expires_at ?? null,
+        },
+      }
+    }
+    if (check.cls === 'paid') {
+      // Sudah lunas: jangan gandakan order. Premium diaktifkan
+      // webhook dari notifikasinya; app cukup menyegarkan status.
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          already_paid: true,
+          order_id: candidate.order_id,
+        },
+      }
+    }
+    // dead: tutup baris mengikuti status Midtrans, lanjut buat baru.
+    await supabase
+      .from('payments')
+      .update({
+        status: deadStatusForLocal(check.transactionStatus),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', candidate.id)
+  }
+
+  // 2) Buat order baru.
+  const orderId = makeOrderId(packageId)
+  const expiresAt = snapExpiresAt(now)
+
+  const { data: inserted, error: insertError } = await supabase
+    .from('payments')
+    .insert({
+      order_id: orderId,
+      user_id: callerId,
+      package: packageId,
+      amount: pkg.price,
+      status: 'pending',
+    })
+    .select('id')
+    .single()
+  if (insertError || !inserted) {
+    if (insertError && isMissingPaymentsTable(insertError)) {
+      return {
+        status: 500,
+        body: { ok: false, error: 'migrasi 029 belum dijalankan' },
+      }
+    }
+    console.error(
+      'midtrans-payments: gagal membuat baris payments',
+      insertError,
+    )
+    return {
+      status: 500,
+      body: { ok: false, error: 'gagal membuat pembayaran, coba lagi ya' },
+    }
+  }
+  const insertedId = (inserted as { id: string }).id
+
+  let snapStatus = 0
+  let snapBody: Record<string, unknown> = {}
+  try {
+    const basic = btoa(`${serverKey}:`)
+    const res = await fetch(SNAP_API_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Basic ${basic}`,
+      },
+      body: JSON.stringify({
+        transaction_details: {
+          order_id: orderId,
+          gross_amount: pkg.price,
+        },
+        item_details: [
+          {
+            id: packageId,
+            price: pkg.price,
+            quantity: 1,
+            name: pkg.label,
+          },
+        ],
+        ...(callerEmail
+          ? { customer_details: { email: callerEmail } }
+          : {}),
+      }),
+    })
+    snapStatus = res.status
+    snapBody = (await res.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >
+  } catch (err) {
+    console.error('midtrans-payments: Snap API tidak terjangkau', err)
+    await supabase
+      .from('payments')
+      .update({
+        status: 'failure',
+        raw_notification: { create_error: 'snap tidak terjangkau' },
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', insertedId)
+    return {
+      status: 502,
+      body: {
+        ok: false,
+        error: 'gateway pembayaran tidak terjangkau, coba lagi ya',
+      },
+    }
+  }
+
+  const snapToken = typeof snapBody.token === 'string' ? snapBody.token : ''
+  if (snapStatus < 200 || snapStatus >= 300 || !snapToken) {
+    const messages = Array.isArray(snapBody.error_messages)
+      ? (snapBody.error_messages as unknown[]).join('; ')
+      : typeof snapBody.status_message === 'string'
+        ? snapBody.status_message
+        : `HTTP ${snapStatus}`
+    console.error('midtrans-payments: Snap menolak transaksi', messages)
+    await supabase
+      .from('payments')
+      .update({
+        status: 'failure',
+        raw_notification: { create_error: messages },
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', insertedId)
+    return {
+      status: 502,
+      body: {
+        ok: false,
+        error: 'gateway menolak transaksi, coba lagi ya',
+        detail: messages,
+      },
+    }
+  }
+
+  const redirectUrl =
+    typeof snapBody.redirect_url === 'string' ? snapBody.redirect_url : null
+
+  // Simpan token + redirect + batas waktu untuk resume berikutnya.
+  // Bila kolom migrasi 030 belum ada, simpan token saja seperti
+  // v2.52 (resume tetap jalan, info batas waktu kosong).
+  const fullUpdate = await supabase
+    .from('payments')
+    .update({
+      snap_token: snapToken,
+      snap_redirect_url: redirectUrl,
+      expires_at: expiresAt,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', insertedId)
+  if (fullUpdate.error && isMissingResumeColumn(fullUpdate.error)) {
+    await supabase
+      .from('payments')
+      .update({
+        snap_token: snapToken,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', insertedId)
+  }
+
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      resumed: false,
+      order_id: orderId,
+      token: snapToken,
+      redirect_url: redirectUrl,
+      expires_at: expiresAt,
+    },
+  }
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { status: 200, headers: CORS_HEADERS })
@@ -134,7 +478,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse({ ok: false, error: 'body JSON tidak sah' }, 400)
   }
   const action = typeof body.action === 'string' ? body.action : ''
-  if (action !== 'create_transaction') {
+  if (action !== 'create_transaction' && action !== 'resume_transaction') {
     return jsonResponse({ ok: false, error: 'action tidak dikenal' }, 400)
   }
 
@@ -146,127 +490,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return jsonResponse({ ok: false, error: 'paket tidak dikenal' }, 400)
   }
 
-  const orderId = makeOrderId(packageId)
-
-  // Baris pembayaran dibuat dulu berstatus pending; webhook yang
-  // akan mengubah statusnya mengikuti notifikasi Midtrans.
-  const { data: inserted, error: insertError } = await supabase
-    .from('payments')
-    .insert({
-      order_id: orderId,
-      user_id: callerId,
-      package: packageId,
-      amount: pkg.price,
-      status: 'pending',
-    })
-    .select('id')
-    .single()
-  if (insertError || !inserted) {
-    if (insertError && isMissingPaymentsTable(insertError)) {
-      return jsonResponse(
-        { ok: false, error: 'migrasi 029 belum dijalankan' },
-        500,
-      )
-    }
-    console.error('midtrans-payments: gagal membuat baris payments', insertError)
-    return jsonResponse(
-      { ok: false, error: 'gagal membuat pembayaran, coba lagi ya' },
-      500,
-    )
-  }
-
-  // Panggil Snap API Midtrans produksi.
-  let snapStatus = 0
-  let snapBody: Record<string, unknown> = {}
-  try {
-    const basic = btoa(`${serverKey}:`)
-    const res = await fetch(SNAP_API_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: `Basic ${basic}`,
-      },
-      body: JSON.stringify({
-        transaction_details: {
-          order_id: orderId,
-          gross_amount: pkg.price,
-        },
-        item_details: [
-          {
-            id: packageId,
-            price: pkg.price,
-            quantity: 1,
-            name: pkg.label,
-          },
-        ],
-        ...(callerEmail
-          ? { customer_details: { email: callerEmail } }
-          : {}),
-      }),
-    })
-    snapStatus = res.status
-    snapBody = (await res.json().catch(() => ({}))) as Record<
-      string,
-      unknown
-    >
-  } catch (err) {
-    console.error('midtrans-payments: Snap API tidak terjangkau', err)
-    await supabase
-      .from('payments')
-      .update({
-        status: 'failure',
-        raw_notification: { create_error: 'snap tidak terjangkau' },
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', inserted.id)
-    return jsonResponse(
-      { ok: false, error: 'gateway pembayaran tidak terjangkau, coba lagi ya' },
-      502,
-    )
-  }
-
-  const snapToken = typeof snapBody.token === 'string' ? snapBody.token : ''
-  if (snapStatus < 200 || snapStatus >= 300 || !snapToken) {
-    const messages = Array.isArray(snapBody.error_messages)
-      ? (snapBody.error_messages as unknown[]).join('; ')
-      : typeof snapBody.status_message === 'string'
-        ? snapBody.status_message
-        : `HTTP ${snapStatus}`
-    console.error('midtrans-payments: Snap menolak transaksi', messages)
-    await supabase
-      .from('payments')
-      .update({
-        status: 'failure',
-        raw_notification: { create_error: messages },
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', inserted.id)
-    return jsonResponse(
-      {
-        ok: false,
-        error: 'gateway menolak transaksi, coba lagi ya',
-        detail: messages,
-      },
-      502,
-    )
-  }
-
-  await supabase
-    .from('payments')
-    .update({
-      snap_token: snapToken,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', inserted.id)
-
-  return jsonResponse({
-    ok: true,
-    order_id: orderId,
-    token: snapToken,
-    redirect_url:
-      typeof snapBody.redirect_url === 'string'
-        ? snapBody.redirect_url
-        : null,
+  const result = await getOrCreateSnapOrder({
+    supabase,
+    serverKey,
+    callerId,
+    callerEmail,
+    packageId,
   })
+  return jsonResponse(result.body, result.status)
 })

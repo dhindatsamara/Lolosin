@@ -274,6 +274,13 @@ type BagikanStreakState = 'idle' | keyof typeof BAGIKAN_STREAK_MESSAGES
  * (teks streak yang sama, umpan balik yang sama), bukan jalur
  * bagikan baru. Tampilannya pun meniru tombol itu (outline kecil +
  * ikon bagikan + gelembung status di sebelahnya).
+ *
+ * Pembesaran desktop (v2.56, verdict Dhinda 3 Des 2026): menggantikan
+ * penyebaran paksa v2.54 yang dicabut. Lencana api, angka streak,
+ * kalimat, dan titik WeekStreak dibesarkan KHUSUS di breakpoint lg
+ * (kelas lg:), jadi blok streak jadi elemen visual yang substansial
+ * dan ruang kosong kartu menyusut secara alami. Teks, urutan, dan
+ * data tidak berubah; ukuran mobile sama persis seperti sebelumnya.
  */
 function BandStreak() {
   const { streak, lastActivityDate, streakBroken } = useStore()
@@ -308,17 +315,23 @@ function BandStreak() {
   return (
     <section
       aria-label="Streak kamu"
-      className="mt-5 border-t border-dashed border-line pt-5"
+      className="mt-5 border-t border-dashed border-line pt-5 lg:mt-6 lg:pt-7"
     >
-      <div className="flex flex-wrap items-center gap-4">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-accent-400 text-accent-900 shadow-soft">
-          <FlameIcon width={34} height={34} />
+      <div className="flex flex-wrap items-center gap-4 lg:gap-6">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-accent-400 text-accent-900 shadow-soft lg:h-24 lg:w-24 lg:rounded-3xl">
+          <FlameIcon
+            width={34}
+            height={34}
+            className="h-[34px] w-[34px] lg:h-14 lg:w-14"
+          />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-3xl font-extrabold lg:text-4xl">
-            Streak {streak} hari
+          <h2 className="font-display font-extrabold">
+            <span className="text-3xl lg:text-4xl">Streak </span>
+            <span className="text-3xl lg:text-7xl">{streak}</span>
+            <span className="text-3xl lg:text-4xl"> hari</span>
           </h2>
-          <p className="mt-0.5 text-base leading-relaxed font-medium text-ink/70">
+          <p className="mt-0.5 text-base leading-relaxed font-medium text-ink/70 lg:mt-1 lg:text-lg">
             {kalimat}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -344,7 +357,7 @@ function BandStreak() {
           </div>
         </div>
       </div>
-      <div className="mt-4">
+      <div className="mt-4 lg:mt-5">
         <WeekStreak />
       </div>
     </section>
@@ -487,6 +500,17 @@ function DashboardPage() {
           kartu sapaan blok streak menempel ke bawah (mt-auto);
           di PetCard konten terpusat vertikal (lihat PetCard).
           Mobile tetap bertumpuk dengan tinggi alami.
+          Susunan vertikal kartu sapaan (v2.56, verdict Dhinda
+          3 Des 2026 atas v2.54): penyebaran paksa justify-between
+          v2.54 dinilai "aneh", jadi DICABUT (mt-auto v2.36 juga
+          tidak dipakai lagi). Kartu kembali menumpuk alami dari
+          atas; sisa ruang jatuh sebagai ruang kosong di BAWAH
+          blok streak, bukan celah di tengah antar blok. Sebagai
+          ganti penyebaran, blok streak sendiri yang DIBESARKAN
+          khusus desktop (lihat BandStreak v2.56), jadi ruang
+          kosong menyusut secara alami. Mobile dinilai Dhinda
+          sudah aman apa adanya: tinggi kartu alami, tampilan
+          dan urutan v2.46 tidak berubah sama sekali.
           Urut ulang khusus mobile (v2.37, diperbarui v2.46):
           wadah area atas kini membungkus juga Bujuk Osi dan kartu
           "Hari ini". Di mobile (grid satu kolom + order) urutannya
@@ -524,12 +548,11 @@ function DashboardPage() {
           </div>
 
           {/* Blok streak: dilebur ke kartu sapaan ini (v2.35).
-              Pembungkus mt-auto (v2.36): saat kartu meregang
-              mengikuti tinggi PetCard, blok streak menempel ke
-              bawah kartu, bukan menggantung di tengah menyisakan
-              lubang di bawahnya. Margin atas bawaan blok (mt-5)
-              tetap jadi jarak minimum dari progres level. */}
-          <div className="mt-auto">
+              Pembungkus polos (v2.56): tanpa mt-auto dan tanpa
+              dorongan distribusi, blok mengalir alami sesudah
+              progres dengan margin atas bawaannya (mt-5); sisa
+              ruang kartu jatuh di bawah blok ini. */}
+          <div>
             <BandStreak />
           </div>
         </Card>
