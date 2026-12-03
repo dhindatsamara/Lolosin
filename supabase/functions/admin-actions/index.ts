@@ -39,6 +39,15 @@
  *     premium aktif (Paket SKD lifetime, Bulanan +30 hari
  *     menumpuk dari tanggal aktif terjauh).
  *   - reject_payment { payment_id, note? }: tolak klaim pending.
+ *   - premium_split {}: hitungan pembagian gratis vs premium untuk
+ *     modul Statistik (v2.50; sebelumnya dihitung klien dari select
+ *     langsung premium_until semua user, jalur yang ditutup
+ *     migrasi 024). Semantik sama: maks 1000 profil, premium =
+ *     is_premium true atau premium_until masih di masa depan.
+ *   - list_gateway_payments { limit? }: pembayaran otomatis
+ *     Midtrans (tabel payments, migrasi 029) terbaru dulu,
+ *     lengkap dengan username pembeli (v2.52). Hanya bacaan:
+ *     statusnya diatur webhook Midtrans, bukan admin.
  *
  * Secret yang dipakai (diset lewat dashboard, lihat
  * docs/PANDUAN-REDEPLOY-EDGE-ADMIN.md):
@@ -212,6 +221,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return jsonResponse(await approvePayment(ctx, body))
       case 'reject_payment':
         return jsonResponse(await rejectPayment(ctx, body))
+      case 'premium_split':
+        return jsonResponse(await premiumSplit(ctx))
+      case 'list_gateway_payments':
+        return jsonResponse(await listGatewayPayments(ctx, body))
       default:
         return jsonResponse({ ok: false, error: 'action tidak dikenal' }, 400)
     }
@@ -646,6 +659,50 @@ async function listPayments(
 }
 
 /**
+ * Pembagian gratis vs premium untuk modul Statistik (v2.50).
+ * Menggantikan hitungan klien yang membaca is_premium +
+ * premium_until sampai 1000 profil secara langsung; sejak migrasi
+ * 024 kolom premium_until tidak bisa lagi dipilih peran klien.
+ * Semantik premium sama persis dengan isPremiumRowActive di
+ * lib/admin.ts: is_premium true, atau premium_until masih di
+ * masa depan.
+ */
+async function premiumSplit(
+  ctx: AdminContext,
+): Promise<Record<string, unknown>> {
+  const { data: profiles, error } = await ctx.supabase
+    .from('profiles')
+    .select('is_premium, premium_until')
+    .limit(1000)
+  if (error) {
+    console.error(
+      'admin-actions premium_split: gagal baca profiles',
+      error,
+    )
+    throw new Error('gagal membaca pembagian premium')
+  }
+  const rows = (profiles ?? []) as Array<Record<string, unknown>>
+  const now = Date.now()
+  let premium = 0
+  for (const r of rows) {
+    if (r.is_premium === true) {
+      premium++
+      continue
+    }
+    if (typeof r.premium_until === 'string') {
+      const time = Date.parse(r.premium_until)
+      if (!Number.isNaN(time) && time > now) premium++
+    }
+  }
+  return {
+    ok: true,
+    total: rows.length,
+    premium,
+    gratis: rows.length - premium,
+  }
+}
+
+/**
  * Setujui klaim pembayaran pending: status jadi approved dan
  * premium aktif untuk pengklaim. Paket SKD: premium lifetime
  * (premium_until 31 Desember 2099, atau tanggal premium aktif
@@ -715,6 +772,59 @@ async function approvePayment(
     throw new Error('gagal memperbarui klaim')
   }
   return { ok: true, premium_until: newUntil }
+}
+
+/**
+ * Daftar pembayaran otomatis Midtrans (tabel payments, migrasi
+ * 029) terbaru dulu, lengkap dengan username pembeli. Murni
+ * bacaan untuk modul Pembayaran: tidak ada setujui/tolak di
+ * sini karena status dan pengaktifan premium diatur webhook
+ * Midtrans. Bila tabel belum ada (migrasi 029 belum jalan),
+ * hasilnya daftar kosong dengan penanda tableMissing supaya
+ * panel menampilkan catatan ramah, bukan error.
+ */
+async function listGatewayPayments(
+  ctx: AdminContext,
+  body: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const limitRaw = toPositiveInt(body.limit) ?? 50
+  const limit = Math.min(limitRaw, 100)
+  const { data: rows, error } = await ctx.supabase
+    .from('payments')
+    .select(
+      'id, order_id, user_id, package, amount, status, payment_type, channel, premium_applied_at, paid_at, created_at, updated_at',
+    )
+    .order('created_at', { ascending: false })
+    .limit(limit)
+  if (error) {
+    const message = (error.message ?? '').toLowerCase()
+    if (
+      error.code === '42P01' ||
+      error.code === 'PGRST205' ||
+      (message.includes('payments') && message.includes('relation'))
+    ) {
+      return { ok: true, payments: [], tableMissing: true }
+    }
+    console.error('admin-actions list_gateway_payments: gagal baca payments', error)
+    throw new Error('gagal membaca daftar pembayaran otomatis')
+  }
+  const list = (rows ?? []) as Array<Record<string, unknown>>
+  const userIds = [...new Set(list.map((r) => r.user_id as string))]
+  const usernameById = new Map<string, string>()
+  if (userIds.length > 0) {
+    const { data: profiles } = await ctx.supabase
+      .from('profiles')
+      .select('id, username')
+      .in('id', userIds)
+    for (const p of (profiles ?? []) as Array<Record<string, unknown>>) {
+      usernameById.set(p.id as string, p.username as string)
+    }
+  }
+  const payments = list.map((r) => ({
+    ...r,
+    username: usernameById.get(r.user_id as string) ?? null,
+  }))
+  return { ok: true, payments }
 }
 
 /** Tolak klaim pembayaran pending (dengan catatan opsional). */

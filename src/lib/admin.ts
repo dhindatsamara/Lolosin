@@ -2,7 +2,10 @@
  * Helper panel admin Lolosin (v2.14).
  *
  * - getAdminStatus: cek apakah user ini admin (kolom
- *   profiles.is_admin, migrasi 009). Toleran bila kolom belum ada:
+ *   profiles.is_admin, migrasi 009). Sejak migrasi 024 (v2.50),
+ *   kolom is_admin tidak lagi bisa dipilih oleh peran
+ *   authenticated, jadi bacanya lewat RPC get_my_account_status
+ *   (lib/accountStatus.ts). Toleran bila RPC belum terpasang:
  *   hasilnya columnMissing, bukan crash. Pengecekan ini HANYA untuk
  *   tampilan; penegakan sesungguhnya ada di Edge Function
  *   admin-actions yang mengecek is_admin di sisi server.
@@ -15,13 +18,14 @@
  * pernah melempar error: kegagalan dikembalikan sebagai hasil
  * { ok: false } dengan pesan ramah.
  */
+import { getMyAccountStatus } from './accountStatus'
 import { isSupabaseConfigured, supabase } from './supabase'
 
 /** Hasil cek status admin satu user. */
 export interface AdminStatus {
   /** True bila profiles.is_admin true. */
   isAdmin: boolean
-  /** True bila kolom is_admin belum ada (migrasi 009 belum jalan). */
+  /** True bila jalur baca is_admin belum terpasang di server (dulu: kolom is_admin belum ada, migrasi 009; sejak v2.50: RPC get_my_account_status belum ada, migrasi 024). */
   columnMissing: boolean
   /** True bila pengecekan berhasil dibaca (bukan gagal total). */
   checked: boolean
@@ -33,46 +37,29 @@ const NOT_ADMIN: AdminStatus = {
   checked: false,
 }
 
-/** True bila error Postgres menandakan kolom is_admin belum ada. */
-function isMissingColumnError(error: {
-  code?: string
-  message?: string
-}): boolean {
-  if (error.code === '42703') return true
-  const message = (error.message ?? '').toLowerCase()
-  return message.includes('is_admin') && message.includes('column')
-}
-
 /**
  * Cek apakah user ini admin. Tidak pernah melempar error.
  * Bila Supabase belum terkonfigurasi atau userId kosong, hasilnya
- * bukan admin dengan checked false.
+ * bukan admin dengan checked false. Sejak v2.50 bacanya lewat RPC
+ * get_my_account_status (migrasi 024 mencabut select is_admin dari
+ * authenticated); RPC yang belum terpasang dilaporkan sebagai
+ * columnMissing, padanan lama untuk "fitur belum terpasang di
+ * server", supaya pemanggil menampilkan catatan ramah yang sama.
  */
 export async function getAdminStatus(
   userId: string | null | undefined,
 ): Promise<AdminStatus> {
   if (!userId) return NOT_ADMIN
   if (!isSupabaseConfigured() || !supabase) return NOT_ADMIN
-  try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('is_admin')
-      .eq('id', userId)
-      .maybeSingle()
-    if (error) {
-      if (isMissingColumnError(error)) {
-        return { isAdmin: false, columnMissing: true, checked: true }
-      }
-      return NOT_ADMIN
-    }
-    const row = data as { is_admin?: unknown } | null
-    return {
-      isAdmin: row?.is_admin === true,
-      columnMissing: false,
-      checked: true,
-    }
-  } catch {
-    return NOT_ADMIN
+  const account = await getMyAccountStatus()
+  if (account.functionMissing) {
+    return { isAdmin: false, columnMissing: true, checked: true }
+  }
+  if (!account.checked) return NOT_ADMIN
+  return {
+    isAdmin: account.isAdmin,
+    columnMissing: false,
+    checked: true,
   }
 }
 
@@ -124,6 +111,23 @@ export interface AdminPaymentRow {
   verified_at: string | null
   verified_by: string | null
   note: string | null
+}
+
+/** Satu pembayaran otomatis Midtrans dari aksi list_gateway_payments (v2.52). */
+export interface AdminGatewayPaymentRow {
+  id: string
+  order_id: string
+  user_id: string
+  username: string | null
+  package: string
+  amount: number
+  status: string
+  payment_type: string | null
+  channel: string | null
+  premium_applied_at: string | null
+  paid_at: string | null
+  created_at: string
+  updated_at: string
 }
 
 /** Hasil generik pemanggilan admin-actions. */

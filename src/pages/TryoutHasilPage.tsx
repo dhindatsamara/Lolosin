@@ -10,6 +10,7 @@ import { getPremiumStatus } from '../lib/premium'
 import {
   ORIGINAL_MAX,
   ORIGINAL_PASSING,
+  scoreFromRecord,
   scoreQuestion,
   SIMULASI_QUESTIONS_PER_SECTION,
   SIMULASI_TOTAL_QUESTIONS,
@@ -340,6 +341,12 @@ export function TryoutHasilPage() {
   const initialStatus = result?.leaderboardStatus ?? null
   const [submitStatus, setSubmitStatus] =
     useState<LeaderboardSubmitStatus | null>(initialStatus)
+  // Skor resmi server untuk Akbar (v2.51): begitu pengiriman RPC
+  // selesai, skor yang dihitung server dari kunci answer_keys
+  // menggantikan hitungan lokal di tampilan halaman ini.
+  const [officialScore, setOfficialScore] = useState<TryoutScore | null>(
+    null,
+  )
   useEffect(() => {
     if (initialStatus !== 'sending') return
     let alive = true
@@ -350,7 +357,21 @@ export function TryoutHasilPage() {
     }
     promise.then(
       (res) => {
-        if (alive) setSubmitStatus(res.status)
+        if (!alive) return
+        setSubmitStatus(res.status)
+        if (res.officialScore) {
+          setOfficialScore(
+            scoreFromRecord({
+              date: result?.finishedAt ?? new Date().toISOString(),
+              mode: 'full',
+              twk: res.officialScore.twk,
+              tiu: res.officialScore.tiu,
+              tkp: res.officialScore.tkp,
+              passed: res.officialScore.passed,
+              correct: res.officialScore.correct,
+            }),
+          )
+        }
       },
       () => {
         if (alive) setSubmitStatus('failed')
@@ -359,7 +380,7 @@ export function TryoutHasilPage() {
     return () => {
       alive = false
     }
-  }, [initialStatus])
+  }, [initialStatus, result?.finishedAt])
 
   if (!result) {
     return (
@@ -378,7 +399,10 @@ export function TryoutHasilPage() {
     )
   }
 
-  const { score, xpEarned, timedOut } = result
+  const { xpEarned, timedOut } = result
+  // Skor resmi dari server (v2.51, RPC submit_akbar_result) dipakai
+  // begitu tiba; sebelum itu tampilan memakai hitungan lokal.
+  const score = officialScore ?? result.score
   // Soal + jawaban efektif: dari state (sesi segar / riwayat lokal)
   // atau dari jawaban attempt yang dimuat dari server (v2.12.1).
   const questions = result.questions ?? loadedAttempt?.questions ?? null

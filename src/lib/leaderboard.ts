@@ -76,12 +76,31 @@ export type LeaderboardSubmitStatus =
   | 'mini'
   | 'sending'
 
+/**
+ * Skor resmi Tryout Akbar dari server (v2.51): sejak migrasi 025,
+ * skor Akbar dihitung server dari kunci di answer_keys lewat RPC
+ * submit_akbar_result; angka inilah yang tercatat di leaderboard,
+ * dan halaman hasil menampilkannya menggantikan hitungan lokal
+ * begitu pengiriman selesai (keduanya sama bila bank sinkron;
+ * yang resmi adalah versi server).
+ */
+export interface OfficialAkbarScore {
+  twk: number
+  tiu: number
+  tkp: number
+  total: number
+  passed: boolean
+  correct: { TWK: number; TIU: number; TKP: number }
+}
+
 /** Hasil satu percobaan pengiriman skor. */
 export interface SubmitResult {
   ok: boolean
   status: LeaderboardSubmitStatus
   /** Pesan ramah untuk user bila pengiriman gagal. */
   error?: string
+  /** Skor resmi server, hanya untuk pengiriman Akbar (v2.51). */
+  officialScore?: OfficialAkbarScore
 }
 
 /** Satu baris ranking leaderboard. */
@@ -242,6 +261,46 @@ const FAILED_RESULT = (
 ): SubmitResult => ({ ok: false, status: 'failed', error })
 
 /**
+ * Baca jawaban RPC submit_akbar_result (jsonb skor resmi) menjadi
+ * OfficialAkbarScore. Mengembalikan null bila bentuknya tidak
+ * lengkap: pengiriman dianggap gagal dan record masuk antrean,
+ * sama seperti kegagalan jaringan.
+ */
+function parseOfficialAkbarScore(data: unknown): OfficialAkbarScore | null {
+  if (typeof data !== 'object' || data === null) return null
+  const d = data as Record<string, unknown>
+  const num = (v: unknown): number | null =>
+    typeof v === 'number' && Number.isFinite(v) ? v : null
+  const twk = num(d.twk)
+  const tiu = num(d.tiu)
+  const tkp = num(d.tkp)
+  const total = num(d.total)
+  const ctwk = num(d.correct_twk)
+  const ctiu = num(d.correct_tiu)
+  const ctkp = num(d.correct_tkp)
+  if (
+    twk === null ||
+    tiu === null ||
+    tkp === null ||
+    total === null ||
+    ctwk === null ||
+    ctiu === null ||
+    ctkp === null ||
+    typeof d.passed !== 'boolean'
+  ) {
+    return null
+  }
+  return {
+    twk,
+    tiu,
+    tkp,
+    total,
+    passed: d.passed,
+    correct: { TWK: ctwk, TIU: ctiu, TKP: ctkp },
+  }
+}
+
+/**
  * Inti pengiriman satu record. Bila `knownUser` diberikan, dipakai
  * langsung (dipakai retry agar tidak memanggil getCurrentUser berulang).
  * Tidak pernah melempar error. Bila gagal, record masuk antrean.
@@ -301,7 +360,49 @@ async function submitInner(
     )
   }
 
+  // v2.51 (migrasi 025): hasil Akbar (mode 'full') TIDAK lagi
+  // dikirim sebagai skor lewat insert langsung. Server menghitung
+  // skor dari jawaban attempt terhadap kunci di answer_keys lewat
+  // RPC submit_akbar_result, dan insert langsung mode 'full'
+  // ditolak trigger validasi. Yang dikirim hanya attempt (daftar
+  // soal + jawaban) dan waktu selesai; skor lokal record tidak
+  // dibaca server sama sekali. Skor resmi yang dikembalikan RPC
+  // diteruskan ke halaman hasil lewat SubmitResult.officialScore.
+  if ((record.mode ?? 'full') === 'full') {
+    if (!record.attempt) {
+      // Tanpa attempt server tidak bisa menghitung apa pun.
+      // Record lama pra-v2.12.1 di antrean tidak punya attempt;
+      // mereka tetap di antrean seperti kegagalan biasa (di app
+      // yang berjalan sekarang attempt selalu ada).
+      enqueuePending(record, user.id)
+      return FAILED_RESULT(
+        'Skormu belum kekirim, dicoba lagi otomatis nanti.',
+      )
+    }
+    try {
+      const { data, error } = await supabase.rpc('submit_akbar_result', {
+        p_attempt: record.attempt,
+        p_finished_at: record.date,
+      })
+      const official = !error ? parseOfficialAkbarScore(data) : null
+      if (!official) {
+        enqueuePending(record, user.id)
+        return FAILED_RESULT(
+          'Skormu belum kekirim, dicoba lagi otomatis nanti.',
+        )
+      }
+      return { ok: true, status: 'sent', officialScore: official }
+    } catch {
+      enqueuePending(record, user.id)
+      return FAILED_RESULT(
+        'Skormu belum kekirim, dicoba lagi otomatis nanti.',
+      )
+    }
+  }
+
   try {
+    // Mode 'simulasi' (latihan khusus admin): jalur insert langsung
+    // seperti sebelumnya, tidak berubah di v2.51.
     // Kolom total sengaja tidak dikirim: generated di database.
     // Jawaban attempt (v2.12.1, kolom JSONB `answers`, migrasi 007)
     // ikut dikirim supaya riwayat Akbar bisa dibuka lengkap dari

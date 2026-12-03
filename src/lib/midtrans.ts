@@ -1,0 +1,322 @@
+/**
+ * Pembayaran otomatis Midtrans Lolosin (v2.52).
+ *
+ * Jalur bayar kedua di samping klaim QRIS manual (lib/payments.ts,
+ * yang tetap menjadi cadangan): user menekan tombol bayar
+ * otomatis, app meminta Edge Function midtrans-payments membuat
+ * transaksi Snap (harga ditetapkan server, bukan klien), lalu
+ * membuka popup Snap. Premium TIDAK aktif dari popup: premium
+ * aktif hanya setelah server menerima notifikasi settlement
+ * dari Midtrans lewat Edge Function midtrans-webhook. Karena
+ * itu teks sesudah popup selalu jujur: pembayaran yang statusnya
+ * pending berarti "selesaikan pembayaranmu, premium menyusul
+ * otomatis begitu pembayaran diterima".
+ *
+ * Tombol otomatis hanya tampil bila VITE_MIDTRANS_CLIENT_KEY
+ * terisi (Client Key publik Midtrans, memang dirancang terlihat
+ * di browser). Bila env itu kosong, helper ini melaporkan tidak
+ * terkonfigurasi dan halaman Premium menyembunyikan tombol
+ * otomatis dengan anggun; jalur manual tetap tampil.
+ *
+ * Semua fungsi aman saat Supabase belum terkonfigurasi dan tidak
+ * pernah melempar error.
+ */
+import { isSupabaseConfigured, supabase } from './supabase'
+import type { PackageId } from './pricing'
+
+const SNAP_JS_URL = 'https://app.midtrans.com/snap/snap.js'
+
+/** Potongan kata yang menandakan nilai env masih placeholder. */
+const PLACEHOLDER_MARKERS = ['placeholder', 'contoh', 'YOUR_']
+
+function readEnv(name: string): string {
+  const value = import.meta.env[name]
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/** Client Key Midtrans dari env, atau '' bila belum diisi. */
+export function getMidtransClientKey(): string {
+  const key = readEnv('VITE_MIDTRANS_CLIENT_KEY')
+  if (key === '') return ''
+  const lower = key.toLowerCase()
+  if (PLACEHOLDER_MARKERS.some((m) => lower.includes(m.toLowerCase()))) {
+    return ''
+  }
+  return key
+}
+
+/**
+ * True bila pembayaran otomatis bisa ditawarkan: Client Key
+ * terisi DAN Supabase terkonfigurasi (fungsi pembuat transaksi
+ * butuh sesi login).
+ */
+export function isMidtransConfigured(): boolean {
+  return getMidtransClientKey() !== '' && isSupabaseConfigured()
+}
+
+/** Status pembayaran otomatis (mengikuti status Midtrans). */
+export type MidtransPaymentStatus =
+  | 'pending'
+  | 'settlement'
+  | 'capture'
+  | 'challenge'
+  | 'authorize'
+  | 'deny'
+  | 'cancel'
+  | 'expire'
+  | 'failure'
+  | 'refund'
+  | 'partial_refund'
+
+/** Satu baris tabel payments (milik user sendiri). */
+export interface MidtransPayment {
+  id: string
+  order_id: string
+  package: PackageId
+  amount: number
+  status: MidtransPaymentStatus
+  payment_type: string | null
+  channel: string | null
+  premium_applied_at: string | null
+  paid_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Hasil pembuatan transaksi Snap lewat Edge Function. */
+export interface CreateTransactionResult {
+  ok: boolean
+  token?: string
+  orderId?: string
+  /** Pesan ramah saat gagal. */
+  message?: string
+  /** True bila Edge Function belum ter-deploy. */
+  notDeployed?: boolean
+}
+
+/** True bila error invoke menandakan function belum ter-deploy. */
+function isNotDeployedError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? '')
+  const lower = message.toLowerCase()
+  return (
+    lower.includes('404') ||
+    lower.includes('not found') ||
+    lower.includes('failed to fetch') ||
+    lower.includes('network')
+  )
+}
+
+/**
+ * Minta Edge Function midtrans-payments membuat transaksi Snap
+ * untuk paket ini. Server yang menetapkan harga; fungsi ini
+ * hanya mengirim package_id. Tidak pernah melempar error.
+ */
+export async function createMidtransTransaction(
+  packageId: PackageId,
+): Promise<CreateTransactionResult> {
+  if (!isSupabaseConfigured() || !supabase) {
+    return { ok: false, message: 'Fitur akun belum aktif' }
+  }
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      'midtrans-payments',
+      { body: { action: 'create_transaction', package_id: packageId } },
+    )
+    if (error) {
+      return {
+        ok: false,
+        message: 'Pembayaran otomatis belum siap di server.',
+        notDeployed: isNotDeployedError(error),
+      }
+    }
+    const payload = (data ?? {}) as {
+      ok?: unknown
+      token?: unknown
+      order_id?: unknown
+      error?: unknown
+    }
+    if (
+      payload.ok === true &&
+      typeof payload.token === 'string' &&
+      typeof payload.order_id === 'string'
+    ) {
+      return { ok: true, token: payload.token, orderId: payload.order_id }
+    }
+    return {
+      ok: false,
+      message:
+        typeof payload.error === 'string'
+          ? payload.error
+          : 'Transaksi gagal dibuat, coba lagi ya.',
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      message: 'Pembayaran otomatis belum siap di server.',
+      notDeployed: isNotDeployedError(err),
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- */
+/* Snap.js                                                           */
+/* ---------------------------------------------------------------- */
+
+interface SnapPayCallbacks {
+  onSuccess?: (result: unknown) => void
+  onPending?: (result: unknown) => void
+  onError?: (result: unknown) => void
+  onClose?: () => void
+}
+
+interface SnapJs {
+  pay: (token: string, callbacks: SnapPayCallbacks) => void
+}
+
+declare global {
+  interface Window {
+    snap?: SnapJs
+  }
+}
+
+let snapLoadPromise: Promise<SnapJs> | null = null
+
+/**
+ * Muat snap.js produksi sekali saja (script dengan atribut
+ * data-client-key), lalu kembalikan objek window.snap. Gagal
+ * memuat berarti promise ditolak dengan pesan ramah.
+ */
+export function loadSnapJs(): Promise<SnapJs> {
+  if (typeof window !== 'undefined' && window.snap) {
+    return Promise.resolve(window.snap)
+  }
+  if (snapLoadPromise) return snapLoadPromise
+  const clientKey = getMidtransClientKey()
+  snapLoadPromise = new Promise<SnapJs>((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = SNAP_JS_URL
+    script.setAttribute('data-client-key', clientKey)
+    script.async = true
+    script.onload = () => {
+      if (window.snap) {
+        resolve(window.snap)
+      } else {
+        snapLoadPromise = null
+        reject(new Error('Snap gagal dimuat, coba lagi ya.'))
+      }
+    }
+    script.onerror = () => {
+      snapLoadPromise = null
+      reject(new Error('Snap gagal dimuat, periksa koneksimu lalu coba lagi ya.'))
+    }
+    document.head.appendChild(script)
+  })
+  return snapLoadPromise
+}
+
+/** Hasil akhir interaksi popup Snap dari sisi user. */
+export type SnapOutcome = 'success' | 'pending' | 'error' | 'closed'
+
+/**
+ * Buka popup Snap untuk token ini dan tunggu hasil interaksi
+ * user: success (dibayar), pending (menunggu dibayar, mis. VA
+ * belum ditransfer), error (ditolak gateway), closed (popup
+ * ditutup sebelum selesai). Status resmi tetap ditentukan
+ * webhook di server, hasil ini hanya untuk tampilan.
+ */
+export async function payWithSnap(token: string): Promise<SnapOutcome> {
+  const snap = await loadSnapJs()
+  return new Promise<SnapOutcome>((resolve) => {
+    let settled = false
+    const done = (outcome: SnapOutcome) => {
+      if (!settled) {
+        settled = true
+        resolve(outcome)
+      }
+    }
+    try {
+      snap.pay(token, {
+        onSuccess: () => done('success'),
+        onPending: () => done('pending'),
+        onError: () => done('error'),
+        onClose: () => done('closed'),
+      })
+    } catch {
+      done('error')
+    }
+  })
+}
+
+/* ---------------------------------------------------------------- */
+/* Riwayat pembayaran milik user (tabel payments, RLS pemilik)      */
+/* ---------------------------------------------------------------- */
+
+/** True bila error Postgres menandakan tabel payments belum ada. */
+function isMissingTableError(error: { code?: string; message?: string }): boolean {
+  if (error.code === '42P01' || error.code === 'PGRST205') return true
+  const message = (error.message ?? '').toLowerCase()
+  return message.includes('payments') && message.includes('relation')
+}
+
+const PAYMENT_COLUMNS =
+  'id, order_id, package, amount, status, payment_type, channel, premium_applied_at, paid_at, created_at, updated_at'
+
+/**
+ * Pembayaran otomatis pending terbaru milik user (untuk banner
+ * "ada pembayaran yang belum selesai" di halaman Premium).
+ * Hasil null berarti tidak ada; tabel yang belum ada juga null.
+ */
+export async function getMyPendingMidtransPayment(
+  userId: string | null | undefined,
+): Promise<MidtransPayment | null> {
+  if (!userId) return null
+  if (!isSupabaseConfigured() || !supabase) return null
+  try {
+    const { data, error } = await supabase
+      .from('payments')
+      .select(PAYMENT_COLUMNS)
+      .eq('user_id', userId)
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (error) {
+      if (!isMissingTableError(error)) {
+        console.error('getMyPendingMidtransPayment gagal', error)
+      }
+      return null
+    }
+    return (data as MidtransPayment | null) ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Pembayaran otomatis terbaru milik user apa pun statusnya
+ * (untuk menampilkan status terakhir sesudah popup Snap).
+ */
+export async function getMyLatestMidtransPayment(
+  userId: string | null | undefined,
+): Promise<MidtransPayment | null> {
+  if (!userId) return null
+  if (!isSupabaseConfigured() || !supabase) return null
+  try {
+    const { data, error } = await supabase
+      .from('payments')
+      .select(PAYMENT_COLUMNS)
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (error) {
+      if (!isMissingTableError(error)) {
+        console.error('getMyLatestMidtransPayment gagal', error)
+      }
+      return null
+    }
+    return (data as MidtransPayment | null) ?? null
+  } catch {
+    return null
+  }
+}

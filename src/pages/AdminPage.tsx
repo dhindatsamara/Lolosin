@@ -68,6 +68,7 @@ import {
   getAdminStatus,
   isPremiumRowActive,
   type AdminCodeRow,
+  type AdminGatewayPaymentRow,
   type AdminPaymentRow,
   type AdminStatus,
   type AdminUserRow,
@@ -825,10 +826,10 @@ function StatistikModule() {
         const [total, baru, tryout, akbar] = await Promise.all([
           supabase
             .from('profiles')
-            .select('*', { count: 'exact', head: true }),
+            .select('id', { count: 'exact', head: true }),
           supabase
             .from('profiles')
-            .select('*', { count: 'exact', head: true })
+            .select('id', { count: 'exact', head: true })
             .gte('created_at', mondayStart),
           supabase
             .from('tryout_results')
@@ -855,7 +856,7 @@ function StatistikModule() {
         // Grafik dimuat terpisah: bila gagal, kartu angka di atas
         // tetap tampil dan hanya grafik yang diganti catatan.
         try {
-          const [profilesNew, tryoutsRecent, premiumRows] =
+          const [profilesNew, tryoutsRecent, premiumSplit] =
             await Promise.all([
               supabase
                 .from('profiles')
@@ -869,19 +870,26 @@ function StatistikModule() {
                 .gte('finished_at', weekAgoStart)
                 .order('finished_at', { ascending: true })
                 .limit(1000),
-              // Pembagian gratis vs premium dibaca dari 1000 profil
-              // terbaru. Cukup untuk skala beta; bila user sudah
-              // ribuan, ganti dengan hitungan berbasis count.
-              supabase
-                .from('profiles')
-                .select('is_premium, premium_until')
-                .limit(1000),
+              // Pembagian gratis vs premium dihitung di server
+              // lewat aksi premium_split admin-actions (v2.50):
+              // sejak migrasi 024 klien tidak bisa lagi memilih
+              // premium_until user lain. Semantik hitungannya sama
+              // seperti sebelumnya (1000 profil, premium = is_premium
+              // atau premium_until masih di masa depan). Cukup untuk
+              // skala beta; bila user sudah ribuan, ganti dengan
+              // hitungan berbasis count.
+              callAdminAction<{
+                total: number
+                premium: number
+                gratis: number
+              }>('premium_split'),
             ])
           if (cancelled) return
           if (
             profilesNew.error ||
             tryoutsRecent.error ||
-            premiumRows.error
+            !premiumSplit.ok ||
+            !premiumSplit.data
           ) {
             setChartError(true)
           } else {
@@ -908,14 +916,8 @@ function StatistikModule() {
                 .map((r) => r.finished_at),
               keys,
             )
-            const premiumCount = (premiumRows.data ?? []).filter((r) => {
-              const row = r as {
-                is_premium: boolean
-                premium_until: string | null
-              }
-              return isPremiumRowActive(row.is_premium, row.premium_until)
-            }).length
-            const gratisCount = (premiumRows.data ?? []).length - premiumCount
+            const premiumCount = premiumSplit.data.premium
+            const gratisCount = premiumSplit.data.gratis
             const tryoutsKilat = kilatCounts.reduce((a, b) => a + b, 0)
             const tryoutsAkbar = akbarCounts.reduce((a, b) => a + b, 0)
             setCharts({
@@ -1508,6 +1510,50 @@ function paymentStatusLabel(status: string): string {
   return 'Menunggu verifikasi'
 }
 
+/** Label status pembayaran otomatis Midtrans (v2.52). */
+function gatewayStatusLabel(status: string): string {
+  switch (status) {
+    case 'settlement':
+      return 'Lunas, premium aktif'
+    case 'pending':
+      return 'Menunggu pembayaran'
+    case 'capture':
+    case 'authorize':
+      return 'Berhasil, menunggu penyelesaian'
+    case 'challenge':
+      return 'Perlu verifikasi bank'
+    case 'expire':
+      return 'Kedaluwarsa'
+    case 'cancel':
+      return 'Dibatalkan'
+    case 'deny':
+      return 'Ditolak gateway'
+    case 'refund':
+    case 'partial_refund':
+      return 'Dikembalikan'
+    case 'failure':
+      return 'Gagal dibuat'
+    default:
+      return status
+  }
+}
+
+/** Label metode pembayaran otomatis (payment_type + channel). */
+function gatewayMethodLabel(p: AdminGatewayPaymentRow): string {
+  if (!p.payment_type) return 'Metode belum tercatat'
+  if (p.payment_type === 'bank_transfer') {
+    return `Transfer VA ${p.channel ? p.channel.toUpperCase() : ''}`.trim()
+  }
+  if (p.payment_type === 'gopay') return 'GoPay'
+  if (p.payment_type === 'qris') return 'QRIS'
+  if (p.payment_type === 'credit_card') return 'Kartu kredit'
+  if (p.payment_type === 'echannel') return 'Mandiri Bill'
+  if (p.payment_type === 'cstore') {
+    return `Gerai ${p.channel ?? ''}`.trim()
+  }
+  return p.channel ? `${p.payment_type} (${p.channel})` : p.payment_type
+}
+
 function PaymentModule() {
   const [payments, setPayments] = useState<AdminPaymentRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -1518,6 +1564,14 @@ function PaymentModule() {
   const [rejectTarget, setRejectTarget] =
     useState<AdminPaymentRow | null>(null)
   const [acting, setActing] = useState(false)
+  /* Pembayaran otomatis Midtrans (v2.52): daftar terpisah di
+     bawah klaim manual, murni bacaan. Kegagalan memuatnya tidak
+     boleh mengganggu modul klaim, jadi statusnya sendiri. */
+  const [gatewayPayments, setGatewayPayments] = useState<
+    AdminGatewayPaymentRow[]
+  >([])
+  const [gatewayMissing, setGatewayMissing] = useState(false)
+  const [gatewayFailed, setGatewayFailed] = useState(false)
 
   async function loadPayments() {
     setLoading(true)
@@ -1535,8 +1589,22 @@ function PaymentModule() {
     setLoading(false)
   }
 
+  async function loadGatewayPayments() {
+    const result = await callAdminAction<{
+      payments: AdminGatewayPaymentRow[]
+      tableMissing?: boolean
+    }>('list_gateway_payments', { limit: 50 })
+    if (!result.ok || !result.data) {
+      setGatewayFailed(true)
+      return
+    }
+    setGatewayPayments(result.data.payments ?? [])
+    setGatewayMissing(result.data.tableMissing === true)
+  }
+
   useEffect(() => {
     loadPayments()
+    loadGatewayPayments()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -1668,6 +1736,68 @@ function PaymentModule() {
           })}
         </div>
       )}
+
+      {/* Pembayaran otomatis Midtrans (v2.52): status diatur
+          webhook, jadi di sini hanya untuk dipantau. */}
+      <div className="mt-8 border-t border-line pt-5">
+        <h3 className="font-display text-base font-extrabold">
+          Pembayaran otomatis (Midtrans)
+        </h3>
+        <p className="mt-1 text-sm leading-relaxed text-ink/70">
+          Pembayaran lewat tombol bayar otomatis di halaman Premium.
+          Status dan pengaktifan premiumnya berjalan sendiri lewat
+          notifikasi Midtrans, tidak perlu disetujui manual.
+        </p>
+        {gatewayMissing ? (
+          <p className="mt-3 text-sm text-ink/60">
+            Tabel pembayaran otomatis belum ada di server (migrasi
+            029 belum jalan).
+          </p>
+        ) : gatewayFailed ? (
+          <p className="mt-3 text-sm text-ink/60">
+            Daftar pembayaran otomatis gagal dimuat. Pastikan fungsi
+            admin-actions versi terbaru sudah terpasang.
+          </p>
+        ) : gatewayPayments.length === 0 ? (
+          <p className="mt-3 text-sm text-ink/60">
+            Belum ada pembayaran otomatis.
+          </p>
+        ) : (
+          <div className="mt-4 space-y-3">
+            {gatewayPayments.map((p) => {
+              const pkg = getPackage(p.package)
+              return (
+                <Card key={p.id} padding="md">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-bold">
+                        {p.username ?? 'user yang sudah dihapus'}
+                      </p>
+                      <p className="text-sm text-ink/70">
+                        {pkg?.label ?? p.package} ·{' '}
+                        {formatRupiah(p.amount)} ·{' '}
+                        {gatewayMethodLabel(p)}
+                      </p>
+                      <p className="mt-1 text-xs break-all text-ink/50">
+                        Order {p.order_id}
+                      </p>
+                      <p className="mt-1 text-xs text-ink/50">
+                        Dibuat {formatTanggalJam(p.created_at)}
+                        {p.paid_at
+                          ? ` · Lunas ${formatTanggalJam(p.paid_at)}`
+                          : ''}
+                      </p>
+                      <p className="mt-1">
+                        <Badge>{gatewayStatusLabel(p.status)}</Badge>
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+              )
+            })}
+          </div>
+        )}
+      </div>
 
       <ConfirmModal
         open={approveTarget !== null}
