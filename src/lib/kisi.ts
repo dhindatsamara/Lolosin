@@ -18,7 +18,11 @@
  * tenggelam di bawahnya.
  */
 import { countByTopic, getTopics, type Materi } from './questions'
-import { getDocumentsByMateri, type SectionEntry } from './materi'
+import {
+  getDocumentsByMateri,
+  groupEntriesBySubtopik,
+  type SectionEntry,
+} from './materi'
 
 export interface KisiTopik {
   /** Id stabil topik kisi (dipakai pemetaan grup materi). */
@@ -413,6 +417,23 @@ export function bagianTopikKanonik(
     }
   }
   return hasil
+}
+
+/**
+ * Urutan baca satu topik kanonik: persis urutan tampil di
+ * TopicView Belajar, yaitu bagian-bagian topik dikelompokkan per
+ * label subtopik (urutan kemunculan pertama) lalu diratakan.
+ * Pembaca bagian memakai urutan ini untuk tombol sebelum/sesudah
+ * bila konteks bacanya topik (v2.68), supaya tombol berikutnya
+ * tidak pernah melompat keluar topik yang sedang dibaca.
+ */
+export function urutanBacaTopik(
+  materi: Materi,
+  topikId: string,
+): SectionEntry[] {
+  return groupEntriesBySubtopik(bagianTopikKanonik(materi, topikId)).flatMap(
+    (g) => g.entries,
+  )
 }
 
 /** Daftar topik kanonik satu subtes beserta hitungan soal & bagian. */

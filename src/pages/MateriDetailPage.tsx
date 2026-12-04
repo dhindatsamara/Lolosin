@@ -43,13 +43,20 @@ const MATERI_CHIP_SOFT: Record<Materi, string> = {
 function SectionCard({
   entry,
   isRead,
+  viewId,
 }: {
   entry: SectionEntry
   isRead: boolean
+  /** Konteks tampilan diteruskan ke pembaca (v2.68): back dan
+   * sebelum/sesudah di pembaca mengikuti tampilan ini persis. */
+  viewId: string
 }) {
   const { doc, section } = entry
   return (
-    <Link to={`/belajar/${doc.id}/${section.id}`} className="block h-full">
+    <Link
+      to={`/belajar/${doc.id}/${section.id}?grup=${viewId}`}
+      className="block h-full"
+    >
       <article
         className={cx(
           'card-lift reveal flex h-full items-start gap-3 rounded-2xl border p-4 shadow-soft',
@@ -176,7 +183,7 @@ export function MateriDetailPage() {
           ) : (
             nextEntry && (
               <Link
-                to={`/belajar/${nextEntry.doc.id}/${nextEntry.section.id}`}
+                to={`/belajar/${nextEntry.doc.id}/${nextEntry.section.id}?grup=${view.id}`}
               >
                 <Button fullWidth>
                   {progress.read === 0
@@ -215,6 +222,7 @@ export function MateriDetailPage() {
                     key={entry.section.id}
                     entry={entry}
                     isRead={readSet.has(entry.section.id)}
+                    viewId={view.id}
                   />
                 ))}
               </div>

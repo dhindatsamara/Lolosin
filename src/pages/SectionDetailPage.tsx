@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { ProgressBar } from '../components/ui/ProgressBar'
@@ -17,8 +17,18 @@ import {
   getSection,
   getSectionNav,
   getTabelForSection,
+  groupDisplayEntries,
+  groupReadProgress,
+  resolveMateriView,
   stripTabelContoh,
+  type SectionEntry,
 } from '../lib/materi'
+import {
+  topikKisiDariId,
+  topikKisiSubtopik,
+  urutanBacaTopik,
+  type KisiTopik,
+} from '../lib/kisi'
 import { useStore, XP_SECTION_READ } from '../lib/store'
 import { Mascot } from '../components/Mascot'
 import { MASCOT_NAME } from '../lib/mascot'
@@ -31,6 +41,7 @@ const MATERI_TONE = { TWK: 'twk', TIU: 'tiu', TKP: 'tkp' } as const
 
 export function SectionDetailPage() {
   const { materiId, sectionId } = useParams()
+  const [searchParams] = useSearchParams()
   const { readSections } = useStore()
   const [showToast, setShowToast] = useState(false)
 
@@ -59,15 +70,96 @@ export function SectionDetailPage() {
   // tidak lagi ditumpuk umum di halaman subjek, tapi nempel di
   // materi yang sesuai. Kosong berarti bagian ini tanpa kartu tips.
   const tipsBagian = getTipsUntukBagian(doc.id, section.subtopik)
-  const progress = docReadProgress(doc, readSections)
   const gambarSrc = section.gambar
     ? resolveGambarSrc(section.gambar)
     : null
   const tabel = getTabelForSection(doc, section)
   const konten = tabel ? stripTabelContoh(section.konten) : section.konten
+
+  /* ---------------------------------------------------------------- */
+  /* Konteks baca (v2.68): SATU sumber kebenaran untuk tombol back    */
+  /* dan tombol sebelum/sesudah. Sebelumnya pembaca selalu memakai    */
+  /* konteks grup tampilan dokumen, jadi user yang masuk dari daftar  */
+  /* topik kanonik (TopicView) dilempar next ke topik lain dan back   */
+  /* ke halaman dokumen (kasus Dhinda 4 Des: dari Silogisme, next     */
+  /* lompat ke cheat sheet Figural, back mendarat di Cheat Sheet TIU).*/
+  /*                                                                  */
+  /* Konteks = daftar bagian yang dilalui pembaca + tujuan back +     */
+  /* akhiran query yang diteruskan ke tautan sebelum/sesudah supaya   */
+  /* konteks tidak hilang di tengah jalan. Urutan penyelesaian:       */
+  /* 1. Konteks eksplisit di URL: ?topik=<id kisi> dari TopicView,    */
+  /*    ?grup=<id tampilan> dari halaman detail materi. Divalidasi:   */
+  /*    bagian ini wajib benar-benar anggota daftar konteksnya.       */
+  /* 2. Tanpa konteks (deep-link langsung, kartu Trik Berhitung       */
+  /*    Cepat): topik ditebak dari label subtopik bagian ini sendiri  */
+  /*    lewat pemetaan kisi, jadi perilaku tetap terkurung topik.     */
+  /* 3. Jatuh terakhir: perilaku lama (grup tampilan dokumen, lalu     */
+  /*    per dokumen) untuk bagian yang labelnya tidak terpetakan ke   */
+  /*    topik mana pun.                                               */
+  /* ---------------------------------------------------------------- */
+  interface KonteksBaca {
+    entries: SectionEntry[]
+    backTarget: string
+    suffix: string
+    labelProgres: string
+    progres: { read: number; total: number }
+    labelKembali: string
+  }
+
+  function konteksTopik(topik: KisiTopik): KonteksBaca | undefined {
+    const entries = urutanBacaTopik(doc!.materi, topik.id)
+    const anggota = entries.some(
+      (e) => e.doc.id === doc!.id && e.section.id === section!.id,
+    )
+    if (!anggota) return undefined
+    return {
+      entries,
+      backTarget: `/belajar?subtes=${doc!.materi.toLowerCase()}&topik=${topik.id}`,
+      suffix: `?topik=${topik.id}`,
+      labelProgres: topik.label,
+      progres: {
+        read: entries.filter((e) => readSections.includes(e.section.id))
+          .length,
+        total: entries.length,
+      },
+      labelKembali: `Kembali ke topik ${topik.label}`,
+    }
+  }
+
+  function konteksGrup(viewId: string): KonteksBaca | undefined {
+    const view = resolveMateriView(viewId)
+    if (!view || view.materi !== doc!.materi) return undefined
+    const entries = groupDisplayEntries(view)
+    const anggota = entries.some(
+      (e) => e.doc.id === doc!.id && e.section.id === section!.id,
+    )
+    if (!anggota) return undefined
+    const p = groupReadProgress(view, readSections)
+    return {
+      entries,
+      backTarget: `/belajar/${view.id}`,
+      suffix: `?grup=${view.id}`,
+      labelProgres: view.judul,
+      progres: { read: p.read, total: p.total },
+      labelKembali: 'Kembali ke materi',
+    }
+  }
+
+  const topikParam = searchParams.get('topik')
+  const grupParam = searchParams.get('grup')
+  let konteks: KonteksBaca | undefined
+  if (topikParam) {
+    const topik = topikKisiDariId(doc.materi, topikParam)
+    if (topik) konteks = konteksTopik(topik)
+  }
+  if (!konteks && grupParam) konteks = konteksGrup(grupParam)
+  if (!konteks) {
+    const tebakan = topikKisiSubtopik(doc.materi, section.subtopik)
+    if (tebakan) konteks = konteksTopik(tebakan)
+  }
+
   // Kembali ke tampilan grup materi (judul sudah tanpa atribusi sumber).
   const group = getGroupForDocument(doc.id)
-  const backTarget = group ? `/belajar/${group.id}` : `/belajar/${doc.id}`
 
   // Navigasi sebelum/sesudah mengikuti urutan tampil grup (v2.25):
   // satu subtopik bisa tersebar di beberapa dokumen grup, jadi
@@ -77,7 +169,7 @@ export function SectionDetailPage() {
   const navGrup = group
     ? getGroupSectionNav(group, doc.id, section.id)
     : undefined
-  const nav =
+  const navLama =
     navGrup && navGrup.index >= 0
       ? {
           prev: navGrup.prev
@@ -99,6 +191,33 @@ export function SectionDetailPage() {
           index: navDoc.index,
           total: navDoc.total,
         }
+
+  const nav = konteks
+    ? (() => {
+        const index = konteks.entries.findIndex(
+          (e) => e.doc.id === doc.id && e.section.id === section.id,
+        )
+        const ke = (e: SectionEntry | undefined) =>
+          e ? { docId: e.doc.id, section: e.section } : undefined
+        return {
+          prev: ke(konteks.entries[index - 1]),
+          next: ke(konteks.entries[index + 1]),
+          index,
+          total: konteks.entries.length,
+        }
+      })()
+    : navLama
+  const backTarget = konteks
+    ? konteks.backTarget
+    : group
+      ? `/belajar/${group.id}`
+      : `/belajar/${doc.id}`
+  const navSuffix = konteks ? konteks.suffix : ''
+  const progress = konteks
+    ? konteks.progres
+    : docReadProgress(doc, readSections)
+  const labelProgres = konteks ? konteks.labelProgres : cleanJudul(doc.judul)
+  const labelKembali = konteks ? konteks.labelKembali : 'Kembali ke materi'
 
   function handleMarkRead() {
     if (completeSectionRead(section!.id, doc!.materi)) {
@@ -132,7 +251,7 @@ export function SectionDetailPage() {
             value={progress.read}
             max={progress.total}
             tone={MATERI_TONE[doc.materi]}
-            label={`Progres baca ${cleanJudul(doc.judul)}`}
+            label={`Progres baca ${labelProgres}`}
             className="flex-1"
           />
         </div>
@@ -230,7 +349,7 @@ export function SectionDetailPage() {
           >
             {nav.prev ? (
               <Link
-                to={`/belajar/${nav.prev.docId}/${nav.prev.section.id}`}
+                to={`/belajar/${nav.prev.docId}/${nav.prev.section.id}${navSuffix}`}
                 aria-label={`Bagian sebelumnya: ${nav.prev.section.judul}`}
                 className="flex items-center gap-1.5 rounded-2xl border border-line bg-white p-3 shadow-soft transition-transform hover:-translate-y-px"
               >
@@ -248,7 +367,7 @@ export function SectionDetailPage() {
             )}
             {nav.next ? (
               <Link
-                to={`/belajar/${nav.next.docId}/${nav.next.section.id}`}
+                to={`/belajar/${nav.next.docId}/${nav.next.section.id}${navSuffix}`}
                 aria-label={`Bagian berikutnya: ${nav.next.section.judul}`}
                 className="flex items-center justify-end gap-1.5 rounded-2xl border border-line bg-white p-3 text-right shadow-soft transition-transform hover:-translate-y-px"
               >
@@ -268,7 +387,7 @@ export function SectionDetailPage() {
 
           <Link to={backTarget} className="mt-6 block">
             <Button variant="outline" fullWidth>
-              Kembali ke materi
+              {labelKembali}
               <ChevronRightIcon width={16} height={16} />
             </Button>
           </Link>

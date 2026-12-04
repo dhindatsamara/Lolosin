@@ -32,6 +32,7 @@ import {
   daftarTopikKanonik,
   indeksKisiGrupMateri,
   topikKisiDariId,
+  urutanBacaTopik,
   urutkanGrupMateriKisi,
   type KisiTopik,
   type TopikKanonik,
@@ -855,13 +856,20 @@ function SubtesView({
 function TopicSectionCard({
   entry,
   isRead,
+  topikId,
 }: {
   entry: SectionEntry
   isRead: boolean
+  /** Konteks topik diteruskan ke pembaca (v2.68): back dan
+   * sebelum/sesudah di pembaca terkurung topik ini. */
+  topikId: string
 }) {
   const { doc, section } = entry
   return (
-    <Link to={`/belajar/${doc.id}/${section.id}`} className="block h-full">
+    <Link
+      to={`/belajar/${doc.id}/${section.id}?topik=${topikId}`}
+      className="block h-full"
+    >
       <article
         className={cx(
           'card-lift reveal-soft flex h-full items-start gap-3 rounded-2xl border p-4 shadow-soft',
@@ -933,15 +941,17 @@ const AWALAN_CHEAT_SHEET = 'Cheat Sheet:'
 function TipsOsiCard({
   entry,
   isRead,
+  topikId,
 }: {
   entry: SectionEntry
   isRead: boolean
+  topikId: string
 }) {
   const { doc, section } = entry
   const poin = section.poin_inti ?? []
   return (
     <Link
-      to={`/belajar/${doc.id}/${section.id}`}
+      to={`/belajar/${doc.id}/${section.id}?topik=${topikId}`}
       className="block h-full lg:col-span-2"
     >
       <article className="card-lift reveal-soft relative flex h-full gap-3 overflow-hidden rounded-2xl border border-accent-300 bg-accent-50 p-4 shadow-soft sm:gap-4 sm:p-5">
@@ -1008,13 +1018,18 @@ function TipsOsiCard({
 function CheatSheetSectionCard({
   entry,
   isRead,
+  topikId,
 }: {
   entry: SectionEntry
   isRead: boolean
+  topikId: string
 }) {
   const { doc, section } = entry
   return (
-    <Link to={`/belajar/${doc.id}/${section.id}`} className="block h-full">
+    <Link
+      to={`/belajar/${doc.id}/${section.id}?topik=${topikId}`}
+      className="block h-full"
+    >
       <article className="card-lift reveal-soft flex h-full items-start gap-3 rounded-2xl border border-primary-300 bg-primary-50 p-4 shadow-soft">
         <span
           className={cx(
@@ -1111,8 +1126,12 @@ function TopicView({
   const dibaca = entries.filter((e) => readSet.has(e.section.id)).length
   const percent =
     entries.length > 0 ? Math.round((dibaca / entries.length) * 100) : 0
+  // Tujuan Mulai/Lanjut baca mengikuti urutan tampil topik persis
+  // (v2.68), sama seperti urutan sebelum/sesudah di pembaca, dan
+  // membawa konteks topiknya ke pembaca.
+  const urutanBaca = urutanBacaTopik(materi, topik.id)
   const berikut =
-    entries.find((e) => !readSet.has(e.section.id)) ?? entries[0]
+    urutanBaca.find((e) => !readSet.has(e.section.id)) ?? urutanBaca[0]
   const jumlahSoal =
     daftarTopikKanonik(materi).find((t) => t.topik.id === topik.id)
       ?.jumlahSoal ?? 0
@@ -1170,7 +1189,9 @@ function TopicView({
             <button
               type="button"
               onClick={() =>
-                navigate(`/belajar/${berikut.doc.id}/${berikut.section.id}`)
+                navigate(
+                  `/belajar/${berikut.doc.id}/${berikut.section.id}?topik=${topik.id}`,
+                )
               }
               className="mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3 font-display text-base font-extrabold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:w-auto sm:min-w-56"
             >
@@ -1292,6 +1313,7 @@ function TopicView({
                       key={kunci}
                       entry={entry}
                       isRead={sudahDibaca}
+                      topikId={topik.id}
                     />
                   )
                 }
@@ -1301,6 +1323,7 @@ function TopicView({
                       key={kunci}
                       entry={entry}
                       isRead={sudahDibaca}
+                      topikId={topik.id}
                     />
                   )
                 }
@@ -1309,6 +1332,7 @@ function TopicView({
                     key={kunci}
                     entry={entry}
                     isRead={sudahDibaca}
+                    topikId={topik.id}
                   />
                 )
               })}
