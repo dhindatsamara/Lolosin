@@ -1,7 +1,9 @@
+import { useMemo } from 'react'
 import type { Opsi } from '../../lib/questions'
 import { cx } from '../../lib/utils'
 import { CheckIcon } from '../icons'
 import { MathText } from '../MathText'
+import { SoalGambar, sanitizeSvg } from './SoalGambar'
 
 export type OptionState =
   | 'default'
@@ -19,6 +21,12 @@ export interface OptionButtonProps {
   disabled?: boolean
   /** Label kecil di kanan, mis. bobot poin TKP ("5 poin"). */
   badge?: string
+  /**
+   * SVG sebaris isi opsi untuk soal figural (v2.66). Bila terisi dan
+   * sah, tombol menampilkan gambar ini; `teks` menjadi label aksesibel
+   * dan fallback tampilan bila SVG tidak sah.
+   */
+  gambar?: string
   onClick?: () => void
 }
 
@@ -52,14 +60,17 @@ export function OptionButton({
   state = 'default',
   disabled = false,
   badge,
+  gambar,
   onClick,
 }: OptionButtonProps) {
+  const adaGambar = useMemo(() => sanitizeSvg(gambar) !== null, [gambar])
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
       aria-pressed={state === 'selected'}
+      aria-label={adaGambar ? `Opsi ${huruf}: ${teks}` : undefined}
       className={cx(
         'flex w-full items-start gap-3 rounded-2xl border px-3 py-3 text-left transition-all',
         'disabled:cursor-default',
@@ -76,7 +87,14 @@ export function OptionButton({
         {state === 'correct' ? <CheckIcon width={16} height={16} /> : huruf}
       </span>
       <span className="min-w-0 flex-1 text-sm leading-relaxed font-medium">
-        <MathText text={teks} />
+        {adaGambar ? (
+          <>
+            <SoalGambar svg={gambar} varian="opsi" label={teks} />
+            <span className="sr-only">{teks}</span>
+          </>
+        ) : (
+          <MathText text={teks} />
+        )}
       </span>
       {badge && (
         <span className="mt-0.5 shrink-0 rounded-full bg-ink/5 px-2 py-0.5 text-xs font-extrabold text-ink">

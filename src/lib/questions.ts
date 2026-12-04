@@ -65,6 +65,14 @@ export interface Question {
   sumber: string
   /** Bobot per opsi (1–5), hanya untuk sebagian soal TKP. */
   bobot?: Partial<Record<Opsi, number>>
+  /**
+   * SVG sebaris gambar utama soal (figural matriks), v2.66. Hanya
+   * diisi soal bergambar dari generator figural; soal teks biasa
+   * tidak punya field ini. Dirender oleh komponen SoalGambar.
+   */
+  gambar?: string
+  /** SVG sebaris per opsi jawaban, pasangan `gambar` (v2.66). */
+  gambar_opsi?: Partial<Record<Opsi, string>>
 }
 
 /** Seluruh bank soal, termasuk yang tanpa kunci. */

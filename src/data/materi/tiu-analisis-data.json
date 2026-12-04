@@ -1,0 +1,97 @@
+{
+  "id": "tiu-analisis-data",
+  "judul": "Materi TIU: Analisis Data (Tabel dan Grafik)",
+  "materi": "TIU",
+  "deskripsi": "Bab analisis data sesuai kisi KepmenPANRB 674/2026: membaca tabel, membaca grafik batang, garis, dan lingkaran, persen dan perubahan persen, rata-rata dan perbandingan, serta menarik kesimpulan dari data beserta jebakan lazimnya.",
+  "sumber": "trackf/tiu-analisis-data (tulisan orisinal Track F, 2026-12-04)",
+  "halaman": 0,
+  "kata": 2047,
+  "subtopik": [
+    "Membaca tabel data",
+    "Membaca grafik",
+    "Persen dan perubahan persen",
+    "Rata-rata dan perbandingan data",
+    "Kesimpulan dari data"
+  ],
+  "sections": [
+    {
+      "id": "tiu-analisis-data-s01",
+      "subtopik": "Membaca tabel data",
+      "judul": "Mengenal Soal Analisis Data dan Cara Membaca Tabel",
+      "konten": "Analisis data adalah kemampuan membaca informasi yang disajikan dalam tabel dan grafik, lalu mengolahnya untuk menjawab pertanyaan. Dalam kisi TIU terbaru, kemampuan ini tercantum eksplisit: peserta diuji membaca data, menghitung nilai yang ditanyakan, membandingkan, dan menarik kesimpulan yang tepat dari data. Soalnya terlihat panjang, tetapi hitungannya hampir selalu sederhana. Yang membuat peserta kehilangan poin biasanya bukan hitungan, melainkan salah membaca tabel.\n\n## Anatomi Tabel yang Harus Diperiksa Dulu\n\nSebelum menghitung apa pun, periksa lima hal ini dalam waktu beberapa detik. Pertama, judul tabel, yang memberi tahu data tentang apa dan tahun atau periode apa. Kedua, kepala kolom dan kepala baris, yang menentukan arti setiap angka. Ketiga, satuan, misalnya orang, ribuan orang, juta rupiah, atau persen; satuan yang terlewat adalah penyebab kesalahan paling sering. Keempat, catatan kaki, yang sering menyimpan pengecualian seperti data sementara atau data perkiraan. Kelima, baris atau kolom jumlah, yang bisa dipakai untuk memeriksa hitunganmu.\n\n## Langkah Kerja\n\nUrutan yang aman adalah membaca pertanyaan terlebih dahulu, baru mencari sel yang relevan di tabel. Jangan membaca seluruh tabel dari awal, karena sebagian besar angka tidak akan dipakai. Setelah menemukan angka yang dibutuhkan, tuliskan rumusnya secara singkat, hitung, lalu cocokkan satuannya dengan yang diminta soal.\n\n## Contoh Tabel\n\nPeserta pelatihan pada sebuah balai latihan kerja (orang):\n\n| Bidang | 2023 | 2024 | 2025 |\n|---|---|---|---|\n| Tata Boga | 120 | 135 | 150 |\n| Menjahit | 80 | 95 | 90 |\n| Komputer | 200 | 240 | 300 |\n| Las | 60 | 75 | 75 |\n\nContoh 1: berapa kenaikan peserta bidang Komputer dari 2023 ke 2025? Penyelesaian: ambil sel Komputer pada 2025 dan 2023, lalu kurangkan. 300 dikurangi 200 sama dengan 100 orang. Perhatikan bahwa tahun 2024 tidak dipakai sama sekali.\n\nContoh 2: berapa jumlah seluruh peserta pada 2025? Penyelesaian: jumlahkan kolom 2025 saja. 150 ditambah 90 ditambah 300 ditambah 75 sama dengan 615 orang.\n\nDua contoh ini memperlihatkan pola soal analisis data: satu pertanyaan biasanya hanya memakai dua sampai empat angka dari tabel yang besar. Kecepatanmu ditentukan oleh ketepatan menemukan angka itu, bukan oleh kecepatan berhitung.",
+      "kata": 345,
+      "poin_inti": [
+        "Baca pertanyaan dulu, baru cari sel yang relevan; jangan membaca seluruh tabel dari awal.",
+        "Periksa judul, kepala kolom dan baris, satuan, catatan kaki, dan baris jumlah sebelum menghitung.",
+        "Satu pertanyaan biasanya hanya memakai dua sampai empat angka dari seluruh tabel.",
+        "Kesalahan paling sering adalah satuan yang terlewat dan tahun yang tertukar."
+      ]
+    },
+    {
+      "id": "tiu-analisis-data-s02",
+      "subtopik": "Membaca grafik",
+      "judul": "Membaca Grafik Batang dan Grafik Garis",
+      "konten": "Pada soal asli, data sering disajikan sebagai grafik batang atau grafik garis. Di Lolosin, grafik disajikan kembali sebagai tabel teks: setiap batang atau titik pada grafik ditulis sebagai pasangan kategori dan nilai. Cara membacanya sama persis, yang berubah hanya tampilannya.\n\n## Grafik Batang\n\nGrafik batang membandingkan nilai antar kategori, misalnya penjualan per bulan atau peserta per bidang. Tinggi batang sebanding dengan nilainya. Pertanyaan yang umum adalah kategori terbesar, kategori terkecil, selisih dua kategori, dan jumlah beberapa kategori. Karena yang dibandingkan adalah nilai, fokuskan mata pada angka tiap kategori, bukan urutan tampilannya.\n\n## Grafik Garis\n\nGrafik garis menunjukkan perubahan dari waktu ke waktu. Yang dibaca bukan hanya nilai titiknya, melainkan juga arah dan kecuraman garisnya. Garis naik berarti nilai bertambah, garis turun berarti berkurang, dan garis mendatar berarti tetap. Bagian garis yang paling curam menunjukkan perubahan terbesar.\n\nJebakan klasiknya: pertanyaan tentang kenaikan terbesar tidak dijawab dengan titik tertinggi. Kenaikan adalah selisih antara dua titik yang berurutan, sedangkan titik tertinggi adalah nilai terbesar. Dua hal ini sering berbeda.\n\n## Contoh\n\nKunjungan perpustakaan daerah per bulan (ribuan orang):\n\n| Bulan | Jan | Feb | Mar | Apr | Mei | Jun |\n|---|---|---|---|---|---|---|\n| Kunjungan | 12 | 15 | 14 | 20 | 18 | 25 |\n\nContoh 1: kunjungan terbanyak terjadi pada bulan apa? Penyelesaian: nilai terbesar adalah 25, yaitu Juni.\n\nContoh 2: pada bulan apa kenaikan kunjungan paling besar dibandingkan bulan sebelumnya? Penyelesaian: hitung selisih tiap bulan berurutan. Februari naik 3, Maret turun 1, April naik 6, Mei turun 2, Juni naik 7. Kenaikan terbesar adalah 7 ribu orang pada Juni.\n\nContoh 3: pada bulan apa terjadi penurunan? Penyelesaian: penurunan terjadi bila nilai bulan itu lebih kecil dari bulan sebelumnya, yaitu Maret (dari 15 ke 14) dan Mei (dari 20 ke 18).\n\nPerhatikan contoh 1 dan 2: Juni kebetulan menjawab keduanya, tetapi cara mencarinya berbeda. Pada data lain, bulan dengan nilai tertinggi dan bulan dengan kenaikan terbesar bisa berbeda, jadi selalu sesuaikan cara membaca dengan bunyi pertanyaannya.",
+      "kata": 328,
+      "poin_inti": [
+        "Grafik batang membandingkan nilai antar kategori; grafik garis menunjukkan perubahan dari waktu ke waktu.",
+        "Kenaikan terbesar adalah selisih berurutan terbesar, bukan titik tertinggi.",
+        "Penurunan dibaca dari nilai bulan yang lebih kecil dibandingkan bulan sebelumnya.",
+        "Sesuaikan cara membaca dengan bunyi pertanyaan: nilai, selisih, atau arah perubahan."
+      ]
+    },
+    {
+      "id": "tiu-analisis-data-s03",
+      "subtopik": "Membaca grafik",
+      "judul": "Grafik Lingkaran dan Komposisi Persen",
+      "konten": "Grafik lingkaran atau diagram lingkaran menunjukkan komposisi: bagaimana satu keseluruhan dibagi menjadi beberapa bagian. Seluruh lingkaran selalu bernilai 100 persen atau 360 derajat. Soal grafik lingkaran hampir selalu berputar pada tiga hitungan: mencari nilai suatu bagian, mencari persen suatu bagian, dan menggabungkan beberapa bagian.\n\n## Rumus Dasar\n\n- Nilai bagian = persen bagian dikali nilai keseluruhan.\n- Persen bagian = nilai bagian dibagi nilai keseluruhan, dikali 100 persen.\n- Sudut bagian = persen bagian dikali 360 derajat. Jadi 1 persen setara dengan 3,6 derajat.\n\nBila soal memberikan sudut, ubah dulu menjadi persen dengan membagi sudut itu dengan 360, atau langsung hitung nilainya dengan rumus nilai bagian sama dengan sudut dibagi 360 dikali keseluruhan.\n\n## Contoh\n\nSebuah desa mengalokasikan dana Rp800 juta dengan komposisi: Pendidikan 35 persen, Kesehatan 25 persen, Infrastruktur 30 persen, dan Lainnya 10 persen.\n\nContoh 1: berapa dana untuk Pendidikan? Penyelesaian: 35 persen dari 800 juta sama dengan 0,35 dikali 800, hasilnya Rp280 juta.\n\nContoh 2: berapa dana untuk Infrastruktur? Penyelesaian: 30 persen dari 800 juta sama dengan Rp240 juta.\n\nContoh 3: berapa gabungan dana Pendidikan dan Kesehatan? Penyelesaian: jumlahkan dulu persennya, 35 ditambah 25 sama dengan 60 persen, lalu hitung 60 persen dari 800 juta, hasilnya Rp480 juta. Menggabungkan persen lebih dulu lebih cepat daripada menghitung dua nilai lalu menjumlahkannya.\n\nContoh 4: berapa sudut sektor Pendidikan pada diagram lingkaran? Penyelesaian: 35 persen dikali 360 derajat sama dengan 126 derajat.\n\n## Jebakan yang Sering Muncul\n\nJebakan pertama adalah memakai keseluruhan yang salah: persen pada grafik lingkaran selalu dihitung dari total keseluruhan diagram itu, bukan dari total lain di soal. Jebakan kedua adalah menjumlahkan persen dari dua diagram berbeda, padahal keseluruhan keduanya tidak sama. Jebakan ketiga adalah lupa memeriksa bahwa jumlah semua persen harus 100; bila jumlahnya kurang, biasanya ada kategori lainnya yang belum terbaca.",
+      "kata": 296,
+      "poin_inti": [
+        "Seluruh lingkaran bernilai 100 persen atau 360 derajat; 1 persen setara dengan 3,6 derajat.",
+        "Nilai bagian sama dengan persen bagian dikali keseluruhan.",
+        "Gabungkan persen lebih dulu sebelum menghitung nilai gabungan beberapa kategori.",
+        "Persen dari dua diagram berbeda tidak boleh dijumlahkan bila keseluruhannya tidak sama."
+      ]
+    },
+    {
+      "id": "tiu-analisis-data-s04",
+      "subtopik": "Persen dan perubahan persen",
+      "judul": "Persen dan Perubahan Persen",
+      "konten": "Persen adalah bahan hitungan yang paling sering muncul dalam soal analisis data: pertumbuhan penduduk, kenaikan harga, capaian program, dan perbandingan target dengan realisasi semuanya memakai persen. Bagian ini memuat rumus dasarnya beserta dua jebakan yang paling banyak menjatuhkan peserta.\n\n## Rumus Dasar\n\n- Persen suatu nilai = nilai yang ditanyakan dibagi nilai pembanding, dikali 100 persen.\n- Perubahan persen = nilai baru dikurangi nilai lama, dibagi nilai lama, dikali 100 persen.\n\nKunci dari rumus kedua adalah pembaginya: selalu nilai lama atau nilai awal, tidak pernah nilai baru. Kenaikan dari 200 ke 250 adalah 50 dibagi 200, yaitu naik 25 persen. Bila keliru memakai 250 sebagai pembagi, hasilnya 20 persen dan jawabanmu meleset.\n\n## Jebakan 1: Naik lalu Turun dengan Persen yang Sama\n\nBila suatu nilai naik 20 persen lalu turun 20 persen, hasilnya tidak kembali ke nilai awal. Contoh: harga Rp250.000 naik 20 persen menjadi Rp300.000. Dari Rp300.000, turun 20 persen berarti turun Rp60.000, sehingga harganya menjadi Rp240.000, bukan Rp250.000. Penyebabnya, basis perhitungan berubah: kenaikan dihitung dari 250.000, sedangkan penurunan dihitung dari 300.000 yang lebih besar. Aturan umumnya, naik lalu turun dengan persen yang sama selalu berakhir lebih kecil dari nilai awal.\n\n## Jebakan 2: Poin Persen versus Persen\n\nBila sebuah angka persen berubah, ada dua cara menyebut perubahannya. Tingkat kelulusan naik dari 40 persen menjadi 50 persen. Selisihnya adalah 10 poin persen. Tetapi kenaikan relatifnya adalah 10 dibagi 40, yaitu 25 persen. Keduanya benar untuk pertanyaan yang berbeda: soal yang menanyakan selisih tingkat kelulusan dijawab 10 poin persen, sedangkan soal yang menanyakan berapa persen kenaikannya dijawab 25 persen. Bacalah kata tanya pada soal dengan teliti, karena pengecoh hampir selalu menyediakan kedua angka ini sebagai pilihan.\n\n## Contoh Pengerjaan\n\nContoh 1: realisasi penerimaan retribusi naik dari Rp1,2 miliar menjadi Rp1,5 miliar. Berapa persen kenaikannya? Penyelesaian: selisihnya 0,3 miliar, dibagi nilai lama 1,2 miliar, dikali 100 persen, hasilnya naik 25 persen.\n\nContoh 2: dari 250 pelaku usaha yang dibina, 200 di antaranya sudah memiliki izin. Berapa persen yang sudah berizin? Penyelesaian: 200 dibagi 250 dikali 100 persen sama dengan 80 persen.\n\nContoh 3: target kunjungan wisata 500 ribu orang, realisasi 425 ribu orang. Berapa persen capaian terhadap target? Penyelesaian: 425 dibagi 500 dikali 100 persen sama dengan 85 persen.",
+      "kata": 368,
+      "poin_inti": [
+        "Perubahan persen selalu dibagi nilai lama, bukan nilai baru.",
+        "Naik lalu turun dengan persen yang sama berakhir lebih kecil dari nilai awal.",
+        "Selisih dua angka persen disebut poin persen; kenaikan relatifnya dihitung dari basis awal.",
+        "Baca kata tanya pada soal: selisih poin persen dan persen kenaikan adalah dua jawaban berbeda."
+      ]
+    },
+    {
+      "id": "tiu-analisis-data-s05",
+      "subtopik": "Rata-rata dan perbandingan data",
+      "judul": "Rata-rata, Nilai Tengah, dan Membandingkan Kategori",
+      "konten": "Selain persen, alat olah data yang paling sering diujikan adalah rata-rata. Pasangannya adalah membandingkan kategori: mana yang terbesar, mana yang tumbuh paling cepat, dan klaim perbandingan mana yang benar.\n\n## Rata-rata dan Rata-Rata Gabungan\n\nRata-rata adalah jumlah seluruh nilai dibagi banyaknya nilai. Bila data disajikan per kelompok yang masing-masing sudah punya rata-rata, rata-rata gabungannya tidak boleh diperoleh dengan merata-ratakan rata-rata kelompok, kecuali jumlah anggota tiap kelompok sama. Cara yang benar adalah mengembalikan setiap rata-rata menjadi jumlah, menjumlahkan semuanya, lalu membagi dengan jumlah seluruh anggota.\n\nContoh: Kelas A berisi 20 siswa dengan nilai rata-rata 70. Kelas B berisi 30 siswa dengan nilai rata-rata 80. Rata-rata gabungan kedua kelas adalah jumlah nilai A ditambah jumlah nilai B, dibagi 50 siswa. Jumlah nilai A adalah 20 dikali 70 sama dengan 1.400. Jumlah nilai B adalah 30 dikali 80 sama dengan 2.400. Totalnya 3.800 dibagi 50 sama dengan 76. Perhatikan bahwa jawabannya bukan 75, yaitu rata-rata dari 70 dan 80, karena jumlah siswa kedua kelas berbeda.\n\n## Nilai Tengah dan Nilai Terbanyak\n\nNilai tengah atau median adalah nilai yang berada di tengah setelah data diurutkan. Median berguna bila ada nilai ekstrem, karena satu nilai yang sangat besar akan menarik rata-rata naik, tetapi tidak mengubah median. Nilai yang paling sering muncul disebut modus. Pada soal SKD, median dan modus biasanya ditanyakan pada daftar nilai pendek, jadi urutkan dulu datanya sebelum menjawab.\n\n## Membandingkan Kategori dengan Benar\n\nAda tiga bentuk perbandingan yang harus dibedakan. Selisih absolut adalah pengurangan biasa, misalnya 300 dikurangi 200 sama dengan 100. Rasio atau perbandingan menyatakan berapa kali lipat, misalnya 300 berbanding 200 sama dengan 3 berbanding 2. Perubahan persen menyatakan laju pertumbuhan relatif terhadap nilai awal.\n\nAkibatnya, kategori dengan nilai terbesar belum tentu tumbuh paling cepat. Bidang dengan peserta 200 yang naik menjadi 300 tumbuh 50 persen, sedangkan bidang dengan peserta 800 yang naik menjadi 920 hanya tumbuh 15 persen, walaupun kenaikan absolutnya justru lebih besar, yaitu 120 orang berbanding 100 orang. Selalu perhatikan apakah soal menanyakan selisih, rasio, atau persen pertumbuhan, karena ketiganya dapat memberi jawaban yang berbeda dari data yang sama.",
+      "kata": 342,
+      "poin_inti": [
+        "Rata-rata gabungan dihitung dari total jumlah dibagi total anggota, bukan rata-rata dari rata-rata.",
+        "Median tidak terpengaruh nilai ekstrem; modus adalah nilai yang paling sering muncul.",
+        "Selisih absolut, rasio, dan persen pertumbuhan adalah tiga perbandingan yang berbeda.",
+        "Kategori terbesar belum tentu tumbuh paling cepat; perhatikan bentuk perbandingan yang ditanyakan."
+      ]
+    },
+    {
+      "id": "tiu-analisis-data-s06",
+      "subtopik": "Kesimpulan dari data",
+      "judul": "Menarik Kesimpulan dari Data dan Jebakan yang Sering Muncul",
+      "konten": "Jenis soal analisis data yang paling menguji penalaran adalah soal kesimpulan: diberikan data, lalu peserta diminta menilai pernyataan mana yang benar atau kesimpulan mana yang paling tepat. Pada soal seperti ini hitungannya ringan, tetapi pilihan jawabannya dirancang untuk menggoda peserta menyimpulkan melebihi data.\n\n## Aturan Emas Kesimpulan\n\nSatu-satunya kesimpulan yang sah adalah yang didukung persis oleh data. Bila data hanya menunjukkan kunjungan naik selama tiga bulan, kesimpulan bahwa kunjungan akan terus naik sepanjang tahun tidak sah, karena itu ramalan, bukan kesimpulan dari data. Bila data menunjukkan dua kejadian berlangsung bersamaan, kesimpulan bahwa yang satu menyebabkan yang lain juga tidak otomatis sah; data hubungan tidak membuktikan sebab akibat.\n\n## Jebakan-Jebakan yang Sering Muncul\n\n- Kata mutlak: pernyataan dengan kata selalu, semua, pasti, atau tidak pernah hampir selalu salah bila data hanya mencakup sebagian periode atau sebagian kelompok.\n- Periode sebagian: data satu semester dipakai untuk menyimpulkan satu tahun penuh.\n- Satuan berbeda: membandingkan angka ribuan dengan angka jutaan tanpa menyamakan satuan.\n- Basis persen berbeda: dua persen dibandingkan padahal dihitung dari keseluruhan yang berbeda.\n- Kesan visual: pada grafik asli, sumbu yang tidak dimulai dari nol membuat perbedaan terlihat jauh lebih besar daripada angka sebenarnya. Obatnya selalu sama: baca angkanya, jangan percaya kesan gambarnya.\n- Kelompok tidak sebanding: membandingkan total dua kelompok yang jumlah anggotanya berbeda, padahal yang adil adalah rata-ratanya.\n\n## Contoh Penilaian Pernyataan\n\nGunakan tabel peserta pelatihan pada bagian pertama bab ini. Nilai pernyataan berikut.\n\nPernyataan 1: peserta bidang Menjahit selalu bertambah setiap tahun. Penilaian: salah. Peserta Menjahit naik dari 80 ke 95, tetapi turun dari 95 ke 90 pada 2025. Satu penurunan saja cukup menggugurkan kata selalu.\n\nPernyataan 2: bidang Komputer adalah bidang dengan peserta terbanyak pada 2025. Penilaian: benar. Nilai 300 pada 2025 adalah yang terbesar di antara keempat bidang.\n\nPernyataan 3: kenaikan gaji instruktur menyebabkan peserta Komputer bertambah. Penilaian: tidak dapat disimpulkan. Tabel tidak memuat data gaji sama sekali, jadi pernyataan sebab akibat ini tidak didukung data.\n\n## Strategi Menjawab\n\nKerjakan soal kesimpulan dengan menguji pilihan satu per satu terhadap data, bukan dengan mencari pilihan yang terdengar masuk akal. Pilihan yang benar biasanya berbunyi paling hati-hati: memakai kata cenderung, sebagian besar, atau pada periode tersebut. Pilihan yang berbunyi paling meyakinkan justru sering merupakan jebakannya.",
+      "kata": 368,
+      "poin_inti": [
+        "Kesimpulan yang sah hanya yang didukung persis oleh data; ramalan dan sebab akibat tidak otomatis sah.",
+        "Waspadai kata mutlak seperti selalu dan semua pada pilihan jawaban.",
+        "Samakan satuan dan periksa basis persen sebelum membandingkan dua angka.",
+        "Uji setiap pilihan terhadap data satu per satu; jawaban benar biasanya berbunyi paling hati-hati."
+      ]
+    }
+  ],
+  "catatan_kualitas": "Tulisan orisinal Track F (4 Des 2026), pasangan Gelombang D soal Analisis Data. Seluruh hitungan pada contoh diverifikasi ulang dengan skrip. File staging, belum terintegrasi ke aplikasi."
+}

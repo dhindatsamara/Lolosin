@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { Opsi, Question } from '../../lib/questions'
-import { MathText } from '../MathText'
+import { QuestionText } from './QuestionText'
 import { Badge } from '../ui/Badge'
 import { ExplanationPanel } from './ExplanationPanel'
+import { SoalGambar } from './SoalGambar'
 import { CheckIcon, ChevronRightIcon, XIcon } from '../icons'
 import { cx } from '../../lib/utils'
 
@@ -109,9 +110,11 @@ export function SessionReviewList({
             </button>
             {open && (
               <div className="flex flex-col gap-3 border-t border-line px-4 py-4">
-                <p className="text-base leading-relaxed font-medium whitespace-pre-line">
-                  <MathText text={q.soal} />
-                </p>
+                <SoalGambar svg={q.gambar} label="Gambar soal" />
+                <QuestionText
+                  text={q.soal}
+                  className="text-base leading-relaxed font-medium"
+                />
                 <ExplanationPanel question={q} selected={answer} />
               </div>
             )}

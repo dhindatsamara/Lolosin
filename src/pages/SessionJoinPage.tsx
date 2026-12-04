@@ -60,8 +60,9 @@ import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ProgressBar } from '../components/ui/ProgressBar'
-import { MathText } from '../components/MathText'
+import { QuestionText } from '../components/quiz/QuestionText'
 import { OptionButton } from '../components/quiz/OptionButton'
+import { SoalGambar } from '../components/quiz/SoalGambar'
 import { SessionReviewList } from '../components/quiz/SessionReviewList'
 import { ConfirmModal } from '../components/quiz/ConfirmModal'
 import {
@@ -851,9 +852,11 @@ export function SessionJoinPage() {
                 Soal {index + 1} dari {total}
               </span>
             </div>
-            <p className="text-[15px] leading-relaxed font-medium whitespace-pre-line">
-              <MathText text={question.soal} />
-            </p>
+            <SoalGambar svg={question.gambar} label="Gambar soal" />
+            <QuestionText
+              text={question.soal}
+              className="text-[15px] leading-relaxed font-medium"
+            />
             <div
               className="flex flex-col gap-2"
               role="radiogroup"
@@ -864,6 +867,7 @@ export function SessionJoinPage() {
                   key={opsi}
                   huruf={opsi}
                   teks={question.pilihan[opsi]}
+                  gambar={question.gambar_opsi?.[opsi]}
                   state={selected === opsi ? 'selected' : 'default'}
                   onClick={() => setSelected(opsi)}
                 />

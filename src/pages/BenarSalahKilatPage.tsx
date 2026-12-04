@@ -31,6 +31,7 @@ import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { ConfirmModal } from '../components/quiz/ConfirmModal'
+import { SoalGambar } from '../components/quiz/SoalGambar'
 import {
   ArrowLeftIcon,
   CheckIcon,
@@ -533,6 +534,7 @@ export function BenarSalahKilatPage() {
               Pernyataan {answeredCount + 1}
             </span>
           </div>
+          <SoalGambar svg={question.gambar} label="Gambar soal" />
           <p className="line-clamp-3 text-[15px] leading-relaxed font-medium whitespace-pre-line">
             <MathText text={truncate(question.soal, STEM_MAX_CHARS)} />
           </p>

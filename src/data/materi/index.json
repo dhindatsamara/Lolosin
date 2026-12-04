@@ -1,424 +1,576 @@
 {
-  "dibuat": "2026-11-15",
-  "total_dokumen": 21,
-  "total_kata": 91417,
-  "total_halaman": 591,
-  "dokumen": [
-    {
-      "id": "twk-bang-arya",
-      "file": "twk-bang-arya.json",
-      "judul": "Rangkuman Tabel TWK",
-      "materi": "TWK",
-      "deskripsi": "Rangkuman tabel TWK: poin setiap sila Pancasila, timeline UUD 1945, sembilan nilai integritas, penggunaan huruf kapital, prinsip nasionalisme, dan NKRI dalam UUD 1945.",
-      "halaman": 121,
-      "kata": 1265,
-      "subtopik": [
-        "Pancasila",
-        "Bela Negara",
-        "Empat Konsensus Kebangsaan",
-        "Integritas",
-        "Nasionalisme dan Bhinneka Tunggal Ika",
-        "Bahasa Indonesia"
-      ],
-      "jumlahSections": 6
-    },
-    {
-      "id": "twk-cheat-sheet",
-      "file": "twk-cheat-sheet.json",
-      "judul": "Cheat Sheet TWK 2024 by Analitica.id",
-      "materi": "TWK",
-      "deskripsi": "Kartu ringkas TWK: poin penting, kata kunci, dan tips menjawab soal per tema.",
-      "halaman": 10,
-      "kata": 1349,
-      "subtopik": [
-        "Nasionalisme",
-        "Empat Konsensus Kebangsaan",
-        "Bela Negara",
-        "Integritas",
-        "Bahasa Indonesia",
-        "Pancasila",
-        "UUD 1945",
-        "NKRI"
-      ],
-      "jumlahSections": 6
-    },
-    {
-      "id": "twk-integritas-pilar",
-      "file": "twk-integritas-pilar.json",
-      "judul": "Integritas dan Empat Konsensus Kebangsaan",
-      "materi": "TWK",
-      "deskripsi": "Pendalaman integritas dan pilar negara: sembilan nilai integritas versi KPK, pembeda gratifikasi, suap, dan pemerasan, LHKPN dan jalur pelaporan, serta Empat Pilar MPR RI sebagai satu kesatuan.",
-      "halaman": 0,
-      "kata": 2628,
-      "subtopik": [
-        "Integritas",
-        "Empat Konsensus Kebangsaan"
-      ],
-      "jumlahSections": 4
-    },
-    {
-      "id": "twk-keyword-bela-negara",
-      "file": "twk-keyword-bela-negara.json",
-      "judul": "Implementasi Keyword: Bela Negara, Patriotisme, Nasionalisme",
-      "materi": "TWK",
-      "deskripsi": "Bela negara lengkap: pembeda empat konsep yang sering tertukar, dasar hukum dan lima nilai dasar, bentuk partisipasi warga, dan jenis ancaman terhadap negara.",
-      "halaman": 2,
-      "kata": 1307,
-      "subtopik": [
-        "Bela Negara",
-        "Patriotisme",
-        "Nasionalisme",
-        "Cinta Tanah Air",
-        "Perbedaan keyword keempat konsep"
-      ],
-      "jumlahSections": 4
-    },
-    {
-      "id": "twk-modul-ringkasan",
-      "file": "twk-modul-ringkasan.json",
-      "judul": "Ringkasan Materi TWK CPNS (Modul TWK)",
-      "materi": "TWK",
-      "deskripsi": "Ringkasan materi TWK lengkap: Pancasila, UUD 1945, Bhinneka Tunggal Ika, tata negara, HAM, sejarah nasional, dan hubungan internasional.",
-      "halaman": 93,
-      "kata": 19009,
-      "subtopik": [
-        "Pancasila",
-        "UUD 1945",
-        "Bhinneka Tunggal Ika",
-        "Sistem Tata Negara Indonesia",
-        "Hak Asasi Manusia (HAM)",
-        "Sejarah Nasional Indonesia",
-        "Hubungan Internasional Indonesia Semasa Perjuangan",
-        "Politik Luar Negeri Indonesia",
-        "Kemampuan Berbahasa Indonesia",
-        "Pemahaman Bacaan"
-      ],
-      "jumlahSections": 61
-    },
-    {
-      "id": "twk-rangkuman-temenasn",
-      "file": "twk-rangkuman-temenasn.json",
-      "judul": "Rangkuman TWK TemanASN",
-      "materi": "TWK",
-      "deskripsi": "Rangkuman ringkas TWK berorientasi hafalan: tokoh, tanggal, dan rumusan penting.",
-      "halaman": 11,
-      "kata": 3572,
-      "subtopik": [
-        "Sejarah Perumusan Pancasila",
-        "Pancasila (lima sila)",
-        "Bangsa dan Negara",
-        "Bela Negara",
-        "Pancasila sebagai Ideologi Terbuka",
-        "Pokok Pikiran Pembukaan UUD 1945",
-        "Prosedur pemberhentian Presiden"
-      ],
-      "jumlahSections": 18
-    },
-    {
-      "id": "twk-rangkuman-tryout",
-      "file": "twk-rangkuman-tryout.json",
-      "judul": "Rangkuman TWK dari Tryout",
-      "materi": "TWK",
-      "deskripsi": "Catatan materi TWK yang dirangkum dari soal-soal tryout: nasionalisme, gratifikasi, integritas, dan wawasan kebangsaan.",
-      "halaman": 3,
-      "kata": 1089,
-      "subtopik": [
-        "Nasionalisme",
-        "Gratifikasi dan anti-korupsi (9 nilai anti-korupsi)",
-        "Bela Negara",
-        "Integritas",
-        "Bhinneka Tunggal Ika",
-        "Pergerakan Nasional",
-        "Pancasila dan UUD 1945 (hubungan kausal organis)",
-        "Wawasan Nusantara",
-        "Fungsi DPR",
-        "Kewarganegaraan (ius soli)",
-        "Deklarasi Juanda",
-        "Tujuan NKRI"
-      ],
-      "jumlahSections": 1
-    },
-    {
-      "id": "twk-uud-1945-kelompok-pasal",
-      "file": "twk-uud-1945-kelompok-pasal.json",
-      "judul": "UUD 1945 per Kelompok Pasal: Hafalan Pasal 1-37",
-      "materi": "TWK",
-      "deskripsi": "Cara menghafal UUD 1945 per kelompok pasal, bukan satu per satu: peta 11 kelompok pasal 1-37, isi pokok tiap pasal, dan angka-angka kunci yang sering keluar di ujian.",
-      "halaman": 0,
-      "kata": 4133,
-      "subtopik": [
-        "UUD 1945"
-      ],
-      "jumlahSections": 12
-    },
-    {
-      "id": "tiu-analogi-verbal",
-      "file": "tiu-analogi-verbal.json",
-      "judul": "Materi Analogi Verbal TIU | TemanASN",
-      "materi": "TIU",
-      "deskripsi": "Materi analogi verbal: definisi, bentuk-bentuk analogi, dan contoh analogi profesi dan tempat kerja.",
-      "halaman": 4,
-      "kata": 1660,
-      "subtopik": [
-        "Definisi analogi verbal",
-        "Bentuk-bentuk soal analogi (dua kata, kalimat)",
-        "Contoh analogi profesi dan tempat kerja",
-        "Bentuk-bentuk soal analogi (tiga kata)"
-      ],
-      "jumlahSections": 4
-    },
-    {
-      "id": "tiu-cheat-sheet",
-      "file": "tiu-cheat-sheet.json",
-      "judul": "Cheat Sheet TIU",
-      "materi": "TIU",
-      "deskripsi": "Kartu ringkas TIU: rumus hitung cepat dan persen, pola deret, trik soal cerita numerik, analogi verbal, silogisme dan logika, pola gambar figural, dan strategi soal kecukupan data.",
-      "halaman": 0,
-      "kata": 2543,
-      "subtopik": [
-        "Hitung cepat dan persen",
-        "Deret dan barisan",
-        "Soal cerita numerik",
-        "Analogi dan sinonim-antonim verbal",
-        "Silogisme dan logika",
-        "Figural",
-        "Kecukupan data"
-      ],
-      "jumlahSections": 7
-    },
-    {
-      "id": "tiu-handbook-figural",
-      "file": "tiu-handbook-figural.json",
-      "judul": "Handbook TIU SKD CPNS Seri 3 | Kemampuan Figural",
-      "materi": "TIU",
-      "deskripsi": "Handbook kemampuan figural: analogi gambar, ketidaksamaan, serial gambar, dan strategi mengerjakan soal gambar.",
-      "halaman": 57,
-      "kata": 4991,
-      "subtopik": [
-        "Analogi gambar",
-        "Ketidaksamaan",
-        "Serial gambar",
-        "Strategi mengerjakan figural",
-        "Jebakan figural",
-        "Formula pemeriksaan cepat",
-        "Penalaran Matriks"
-      ],
-      "jumlahSections": 14
-    },
-    {
-      "id": "tiu-handbook-numerik",
-      "file": "tiu-handbook-numerik.json",
-      "judul": "Handbook TIU SKD CPNS Seri 2 | Kemampuan Numerik",
-      "materi": "TIU",
-      "deskripsi": "Handbook kemampuan numerik: berhitung, deret angka, perbandingan kuantitatif, soal cerita, dan hitung cepat.",
-      "halaman": 44,
-      "kata": 4625,
-      "subtopik": [
-        "Berhitung",
-        "Deret angka",
-        "Perbandingan kuantitatif",
-        "Soal cerita",
-        "Hitung cepat",
-        "Jebakan TIU numerik"
-      ],
-      "jumlahSections": 12
-    },
-    {
-      "id": "tiu-handbook-verbal",
-      "file": "tiu-handbook-verbal.json",
-      "judul": "Handbook TIU SKD CPNS Seri 1 | Kemampuan Verbal",
-      "materi": "TIU",
-      "deskripsi": "Handbook kemampuan verbal: analogi, silogisme, penalaran analitis, teknik eliminasi, dan error pattern.",
-      "halaman": 46,
-      "kata": 5576,
-      "subtopik": [
-        "Analogi",
-        "Silogisme",
-        "Penalaran analitis",
-        "Teknik eliminasi",
-        "Error pattern",
-        "Sistem cepat verbal",
-        "Penalaran Induktif"
-      ],
-      "jumlahSections": 12
-    },
-    {
-      "id": "tiu-hitung-cepat",
-      "file": "tiu-hitung-cepat.json",
-      "judul": "Hitung Cepat | TemanASN",
-      "materi": "TIU",
-      "deskripsi": "Teknik hitung cepat: jenis dan sifat bilangan (ABCSIROPP), pecahan, dan trik berhitung.",
-      "halaman": 10,
-      "kata": 2250,
-      "subtopik": [
-        "Jenis bilangan (ABCSIROPP)",
-        "Sifat-sifat bilangan",
-        "Pecahan",
-        "Teknik hitung cepat"
-      ],
-      "jumlahSections": 8
-    },
-    {
-      "id": "tiu-modul",
-      "file": "tiu-modul.json",
-      "judul": "Ringkasan Materi TIU CPNS (Modul TIU)",
-      "materi": "TIU",
-      "deskripsi": "Ringkasan materi TIU: penalaran verbal, analitis, logis, silogisme, aritmetika, deret angka, dan hitung cepat.",
-      "halaman": 98,
-      "kata": 15507,
-      "subtopik": [
-        "Penalaran verbal: sinonim, antonim, analogi",
-        "Penalaran analitis",
-        "Penalaran logis",
-        "Silogisme",
-        "Aritmetika dan aljabar",
-        "Deret angka",
-        "Kecepatan berhitung",
-        "Pecahan dan perbandingan"
-      ],
-      "jumlahSections": 58
-    },
-    {
-      "id": "tiu-tabel-pangkat",
-      "file": "tiu-tabel-pangkat.json",
-      "judul": "Tabel Bilangan Pangkat 2, 3, dan 4 (1–100)",
-      "materi": "TIU",
-      "deskripsi": "Tabel pangkat 2, 3, dan 4 untuk bilangan 1–100 (dihitung ulang secara programatis, bukan dari OCR).",
-      "halaman": 5,
-      "kata": 224,
-      "subtopik": [
-        "Tabel pangkat 2 (1–100)",
-        "Tabel pangkat 3 (1–100)",
-        "Tabel pangkat 4 (1–100)"
-      ],
-      "jumlahSections": 4
-    },
-    {
-      "id": "tkp-cheat-sheet",
-      "file": "tkp-cheat-sheet.json",
-      "judul": "Cheat Sheet TKP 2024 by Analitica.id",
-      "materi": "TKP",
-      "deskripsi": "Kartu ringkas TKP: kata kunci dan ciri soal per aspek (profesionalisme, pelayanan publik, jejaring kerja, sosial budaya, TIK, anti radikalisme).",
-      "halaman": 10,
-      "kata": 2075,
-      "subtopik": [
-        "Profesionalisme",
-        "Pelayanan publik",
-        "Jejaring kerja",
-        "Sosial budaya",
-        "Adaptasi terhadap Perkembangan Teknologi Informasi dan Komunikasi",
-        "Anti radikalisme"
-      ],
-      "jumlahSections": 6
-    },
-    {
-      "id": "tkp-karakter-perilaku",
-      "file": "tkp-karakter-perilaku.json",
-      "judul": "Karakter dan Perilaku Kerja ASN",
-      "materi": "TKP",
-      "deskripsi": "Pendalaman 12 aspek TKP: integritas, kejujuran, adaptasi, pengendalian diri, semangat berprestasi, inisiatif, kreativitas dan inovasi, ketekunan, orientasi pelayanan, toleransi, kepedulian lingkungan, dan efisiensi kerja.",
-      "halaman": 0,
-      "kata": 8406,
-      "subtopik": [
-        "Integritas",
-        "Kejujuran",
-        "Kemampuan beradaptasi",
-        "Pengendalian diri",
-        "Semangat berprestasi",
-        "Inisiatif",
-        "Kreativitas dan inovasi",
-        "Ketekunan",
-        "Orientasi pelayanan",
-        "Toleransi",
-        "Kepedulian lingkungan",
-        "Efisiensi kerja"
-      ],
-      "jumlahSections": 12
-    },
-    {
-      "id": "tkp-kartu-sakti",
-      "file": "tkp-kartu-sakti.json",
-      "judul": "Kartu Sakti TKP | Master",
-      "materi": "TKP",
-      "deskripsi": "Referensi cepat TKP: definisi kompetensi, deskripsi level 0–6, dan kata kunci per aspek.",
-      "halaman": 7,
-      "kata": 4341,
-      "subtopik": [
-        "Profesionalisme",
-        "Jejaring kerja",
-        "Pelayanan publik",
-        "Sosial budaya",
-        "Adaptasi terhadap Perkembangan Teknologi Informasi dan Komunikasi",
-        "Integritas",
-        "Adaptasi",
-        "Pengendalian diri",
-        "Kerja sama"
-      ],
-      "jumlahSections": 33
-    },
-    {
-      "id": "tkp-modul",
-      "file": "tkp-modul.json",
-      "judul": "Ringkasan Materi TKP CPNS (Modul TKP)",
-      "materi": "TKP",
-      "deskripsi": "Ringkasan materi TKP per aspek: integritas, adaptasi, pengendalian diri, semangat berprestasi, pelayanan, dan lainnya.",
-      "halaman": 60,
-      "kata": 3017,
-      "subtopik": [
-        "Integritas",
-        "Kejujuran",
-        "Kemampuan beradaptasi",
-        "Pengendalian diri",
-        "Semangat berprestasi",
-        "Inisiatif",
-        "Kreativitas dan inovasi",
-        "Ketekunan",
-        "Orientasi pelayanan",
-        "Toleransi",
-        "Kepedulian lingkungan",
-        "Efisiensi kerja"
-      ],
-      "jumlahSections": 18
-    },
-    {
-      "id": "tkp-rangkuman-temenasn",
-      "file": "tkp-rangkuman-temenasn.json",
-      "judul": "Rangkuman TKP TemenASN",
-      "materi": "TKP",
-      "deskripsi": "Rangkuman narasi per aspek TKP: ciri-ciri, prinsip, dan cara menghadapi soal.",
-      "halaman": 10,
-      "kata": 1850,
-      "subtopik": [
-        "Anti radikalisme",
-        "Jejaring kerja",
-        "Pelayanan publik dan etiket pelayanan",
-        "Profesionalisme",
-        "Adaptasi terhadap Perkembangan Teknologi Informasi dan Komunikasi",
-        "Sosial budaya"
-      ],
-      "jumlahSections": 11
-    }
-  ],
-  "dikecualikan_dari_mvp": [
-    {
-      "judul": "Materi Pokok SKB dengan CAT Pengadaan CPNS TA 2024",
-      "materi": "SKB",
-      "alasan": "SKB ditunda ke fase akhir pengembangan aplikasi."
-    },
-    {
-      "judul": "KepmenPANRB 406/2026 | Nilai Ambang Batas SKD",
-      "materi": "Referensi",
-      "alasan": "Dokumen referensi passing grade, bukan materi belajar per subtopik."
-    },
-    {
-      "judul": "Buku Panduan Peserta CPNS 2026 | JadiASN",
-      "materi": "Panduan",
-      "alasan": "Panduan proses seleksi, bukan materi SKD per subtopik."
-    },
-    {
-      "judul": "Buku Petunjuk Pendaftaran CASN 2024 | BKN",
-      "materi": "Panduan",
-      "alasan": "Panduan pendaftaran SSCASN, bukan materi SKD per subtopik."
-    }
-  ]
+ "dibuat": "2026-11-15",
+ "total_dokumen": 30,
+ "total_kata": 114630,
+ "total_halaman": 591,
+ "dokumen": [
+  {
+   "id": "twk-bang-arya",
+   "file": "twk-bang-arya.json",
+   "judul": "Rangkuman Tabel TWK",
+   "materi": "TWK",
+   "deskripsi": "Rangkuman tabel TWK: poin setiap sila Pancasila, timeline UUD 1945, sembilan nilai integritas, penggunaan huruf kapital, prinsip nasionalisme, dan NKRI dalam UUD 1945.",
+   "halaman": 121,
+   "kata": 1265,
+   "subtopik": [
+    "Pancasila",
+    "Bela Negara",
+    "Empat Konsensus Kebangsaan",
+    "Integritas",
+    "Nasionalisme dan Bhinneka Tunggal Ika",
+    "Bahasa Indonesia"
+   ],
+   "jumlahSections": 6
+  },
+  {
+   "id": "twk-cheat-sheet",
+   "file": "twk-cheat-sheet.json",
+   "judul": "Cheat Sheet TWK 2024 by Analitica.id",
+   "materi": "TWK",
+   "deskripsi": "Kartu ringkas TWK: poin penting, kata kunci, dan tips menjawab soal per tema.",
+   "halaman": 10,
+   "kata": 1349,
+   "subtopik": [
+    "Nasionalisme",
+    "Empat Konsensus Kebangsaan",
+    "Bela Negara",
+    "Integritas",
+    "Bahasa Indonesia",
+    "Pancasila",
+    "UUD 1945",
+    "NKRI"
+   ],
+   "jumlahSections": 6
+  },
+  {
+   "id": "twk-integritas-pilar",
+   "file": "twk-integritas-pilar.json",
+   "judul": "Integritas dan Empat Konsensus Kebangsaan",
+   "materi": "TWK",
+   "deskripsi": "Pendalaman integritas dan pilar negara: sembilan nilai integritas versi KPK, pembeda gratifikasi, suap, dan pemerasan, LHKPN dan jalur pelaporan, serta Empat Pilar MPR RI sebagai satu kesatuan.",
+   "halaman": 0,
+   "kata": 2628,
+   "subtopik": [
+    "Integritas",
+    "Empat Konsensus Kebangsaan"
+   ],
+   "jumlahSections": 4
+  },
+  {
+   "id": "twk-keyword-bela-negara",
+   "file": "twk-keyword-bela-negara.json",
+   "judul": "Implementasi Keyword: Bela Negara, Patriotisme, Nasionalisme",
+   "materi": "TWK",
+   "deskripsi": "Bela negara lengkap: pembeda empat konsep yang sering tertukar, dasar hukum dan lima nilai dasar, bentuk partisipasi warga, dan jenis ancaman terhadap negara.",
+   "halaman": 2,
+   "kata": 1307,
+   "subtopik": [
+    "Bela Negara",
+    "Patriotisme",
+    "Nasionalisme",
+    "Cinta Tanah Air",
+    "Perbedaan keyword keempat konsep"
+   ],
+   "jumlahSections": 4
+  },
+  {
+   "id": "twk-modul-ringkasan",
+   "file": "twk-modul-ringkasan.json",
+   "judul": "Ringkasan Materi TWK CPNS (Modul TWK)",
+   "materi": "TWK",
+   "deskripsi": "Ringkasan materi TWK lengkap: Pancasila, UUD 1945, Bhinneka Tunggal Ika, tata negara, HAM, sejarah nasional, dan hubungan internasional.",
+   "halaman": 93,
+   "kata": 19009,
+   "subtopik": [
+    "Pancasila",
+    "UUD 1945",
+    "Bhinneka Tunggal Ika",
+    "Sistem Tata Negara Indonesia",
+    "Hak Asasi Manusia (HAM)",
+    "Sejarah Nasional Indonesia",
+    "Hubungan Internasional Indonesia Semasa Perjuangan",
+    "Politik Luar Negeri Indonesia",
+    "Kemampuan Berbahasa Indonesia",
+    "Pemahaman Bacaan"
+   ],
+   "jumlahSections": 61
+  },
+  {
+   "id": "twk-rangkuman-temenasn",
+   "file": "twk-rangkuman-temenasn.json",
+   "judul": "Rangkuman TWK TemanASN",
+   "materi": "TWK",
+   "deskripsi": "Rangkuman ringkas TWK berorientasi hafalan: tokoh, tanggal, dan rumusan penting.",
+   "halaman": 11,
+   "kata": 3572,
+   "subtopik": [
+    "Sejarah Perumusan Pancasila",
+    "Pancasila (lima sila)",
+    "Bangsa dan Negara",
+    "Bela Negara",
+    "Pancasila sebagai Ideologi Terbuka",
+    "Pokok Pikiran Pembukaan UUD 1945",
+    "Prosedur pemberhentian Presiden"
+   ],
+   "jumlahSections": 18
+  },
+  {
+   "id": "twk-rangkuman-tryout",
+   "file": "twk-rangkuman-tryout.json",
+   "judul": "Rangkuman TWK dari Tryout",
+   "materi": "TWK",
+   "deskripsi": "Catatan materi TWK yang dirangkum dari soal-soal tryout: nasionalisme, gratifikasi, integritas, dan wawasan kebangsaan.",
+   "halaman": 3,
+   "kata": 1089,
+   "subtopik": [
+    "Nasionalisme",
+    "Gratifikasi dan anti-korupsi (9 nilai anti-korupsi)",
+    "Bela Negara",
+    "Integritas",
+    "Bhinneka Tunggal Ika",
+    "Pergerakan Nasional",
+    "Pancasila dan UUD 1945 (hubungan kausal organis)",
+    "Wawasan Nusantara",
+    "Fungsi DPR",
+    "Kewarganegaraan (ius soli)",
+    "Deklarasi Juanda",
+    "Tujuan NKRI"
+   ],
+   "jumlahSections": 1
+  },
+  {
+   "id": "twk-uud-1945-kelompok-pasal",
+   "file": "twk-uud-1945-kelompok-pasal.json",
+   "judul": "UUD 1945 per Kelompok Pasal: Hafalan Pasal 1-37",
+   "materi": "TWK",
+   "deskripsi": "Cara menghafal UUD 1945 per kelompok pasal, bukan satu per satu: peta 11 kelompok pasal 1-37, isi pokok tiap pasal, dan angka-angka kunci yang sering keluar di ujian.",
+   "halaman": 0,
+   "kata": 4133,
+   "subtopik": [
+    "UUD 1945"
+   ],
+   "jumlahSections": 12
+  },
+  {
+   "id": "twk-nkri",
+   "file": "twk-nkri.json",
+   "judul": "Materi TWK: Negara Kesatuan Republik Indonesia (NKRI)",
+   "materi": "TWK",
+   "deskripsi": "Materi khusus NKRI sesuai kisi KepmenPANRB 674/2026: bentuk negara dan kedaulatan, NKRI harga mati, wilayah negara, otonomi daerah, pertahanan dan keamanan, serta Wawasan Nusantara dan peran ASN.",
+   "halaman": 0,
+   "kata": 2616,
+   "subtopik": [
+    "NKRI"
+   ],
+   "jumlahSections": 6
+  },
+  {
+   "id": "f3-twk-cheat-sheet-topik",
+   "file": "f3-twk-cheat-sheet-topik.json",
+   "judul": "Cheat Sheet TWK per Topik Kisi",
+   "materi": "TWK",
+   "deskripsi": "Ringkasan cepat TWK per topik kisi berisi poin yang sering keluar, cara mengingat, jebakan, dan contoh mini.",
+   "halaman": 0,
+   "kata": 2419,
+   "subtopik": [
+    "Pancasila",
+    "UUD 1945",
+    "NKRI",
+    "Bhinneka Tunggal Ika",
+    "Bahasa Indonesia",
+    "Nasionalisme",
+    "Integritas",
+    "Bela Negara"
+   ],
+   "jumlahSections": 8
+  },
+  {
+   "id": "f3-twk-tips-jebakan",
+   "file": "f3-twk-tips-jebakan.json",
+   "judul": "Tips & Jebakan TWK per Topik Kisi",
+   "materi": "TWK",
+   "deskripsi": "Panduan cara cepat, jebakan pengecoh, dan atur waktu TWK untuk tiap topik kisi.",
+   "halaman": 0,
+   "kata": 1904,
+   "subtopik": [
+    "Pancasila",
+    "UUD 1945",
+    "NKRI",
+    "Bhinneka Tunggal Ika",
+    "Bahasa Indonesia",
+    "Nasionalisme",
+    "Integritas",
+    "Bela Negara"
+   ],
+   "jumlahSections": 8
+  },
+  {
+   "id": "tiu-analogi-verbal",
+   "file": "tiu-analogi-verbal.json",
+   "judul": "Materi Analogi Verbal TIU | TemanASN",
+   "materi": "TIU",
+   "deskripsi": "Materi analogi verbal: definisi, bentuk-bentuk analogi, dan contoh analogi profesi dan tempat kerja.",
+   "halaman": 4,
+   "kata": 1660,
+   "subtopik": [
+    "Definisi analogi verbal",
+    "Bentuk-bentuk soal analogi (dua kata, kalimat)",
+    "Contoh analogi profesi dan tempat kerja",
+    "Bentuk-bentuk soal analogi (tiga kata)"
+   ],
+   "jumlahSections": 4
+  },
+  {
+   "id": "tiu-cheat-sheet",
+   "file": "tiu-cheat-sheet.json",
+   "judul": "Cheat Sheet TIU",
+   "materi": "TIU",
+   "deskripsi": "Kartu ringkas TIU: rumus hitung cepat dan persen, pola deret, trik soal cerita numerik, analogi verbal, silogisme dan logika, pola gambar figural, dan strategi soal kecukupan data.",
+   "halaman": 0,
+   "kata": 2543,
+   "subtopik": [
+    "Hitung cepat dan persen",
+    "Deret dan barisan",
+    "Soal cerita numerik",
+    "Analogi dan sinonim-antonim verbal",
+    "Silogisme dan logika",
+    "Figural",
+    "Kecukupan data"
+   ],
+   "jumlahSections": 7
+  },
+  {
+   "id": "tiu-handbook-figural",
+   "file": "tiu-handbook-figural.json",
+   "judul": "Handbook TIU SKD CPNS Seri 3 | Kemampuan Figural",
+   "materi": "TIU",
+   "deskripsi": "Handbook kemampuan figural: analogi gambar, ketidaksamaan, serial gambar, dan strategi mengerjakan soal gambar.",
+   "halaman": 57,
+   "kata": 6579,
+   "subtopik": [
+    "Analogi gambar",
+    "Ketidaksamaan",
+    "Serial gambar",
+    "Strategi mengerjakan figural",
+    "Jebakan figural",
+    "Formula pemeriksaan cepat",
+    "Penalaran Matriks"
+   ],
+   "jumlahSections": 17
+  },
+  {
+   "id": "tiu-handbook-numerik",
+   "file": "tiu-handbook-numerik.json",
+   "judul": "Handbook TIU SKD CPNS Seri 2 | Kemampuan Numerik",
+   "materi": "TIU",
+   "deskripsi": "Handbook kemampuan numerik: berhitung, deret angka, perbandingan kuantitatif, soal cerita, dan hitung cepat.",
+   "halaman": 44,
+   "kata": 4625,
+   "subtopik": [
+    "Berhitung",
+    "Deret angka",
+    "Perbandingan kuantitatif",
+    "Soal cerita",
+    "Hitung cepat",
+    "Jebakan TIU numerik"
+   ],
+   "jumlahSections": 12
+  },
+  {
+   "id": "tiu-handbook-verbal",
+   "file": "tiu-handbook-verbal.json",
+   "judul": "Handbook TIU SKD CPNS Seri 1 | Kemampuan Verbal",
+   "materi": "TIU",
+   "deskripsi": "Handbook kemampuan verbal: analogi, silogisme, penalaran analitis, teknik eliminasi, dan error pattern.",
+   "halaman": 46,
+   "kata": 5576,
+   "subtopik": [
+    "Analogi",
+    "Silogisme",
+    "Penalaran analitis",
+    "Teknik eliminasi",
+    "Error pattern",
+    "Sistem cepat verbal",
+    "Penalaran Induktif"
+   ],
+   "jumlahSections": 12
+  },
+  {
+   "id": "tiu-hitung-cepat",
+   "file": "tiu-hitung-cepat.json",
+   "judul": "Hitung Cepat | TemanASN",
+   "materi": "TIU",
+   "deskripsi": "Teknik hitung cepat: jenis dan sifat bilangan (ABCSIROPP), pecahan, dan trik berhitung.",
+   "halaman": 10,
+   "kata": 2250,
+   "subtopik": [
+    "Jenis bilangan (ABCSIROPP)",
+    "Sifat-sifat bilangan",
+    "Pecahan",
+    "Teknik hitung cepat"
+   ],
+   "jumlahSections": 8
+  },
+  {
+   "id": "tiu-modul",
+   "file": "tiu-modul.json",
+   "judul": "Ringkasan Materi TIU CPNS (Modul TIU)",
+   "materi": "TIU",
+   "deskripsi": "Ringkasan materi TIU: penalaran verbal, analitis, logis, silogisme, aritmetika, deret angka, dan hitung cepat.",
+   "halaman": 98,
+   "kata": 15507,
+   "subtopik": [
+    "Penalaran verbal: sinonim, antonim, analogi",
+    "Penalaran analitis",
+    "Penalaran logis",
+    "Silogisme",
+    "Aritmetika dan aljabar",
+    "Deret angka",
+    "Kecepatan berhitung",
+    "Pecahan dan perbandingan"
+   ],
+   "jumlahSections": 58
+  },
+  {
+   "id": "tiu-tabel-pangkat",
+   "file": "tiu-tabel-pangkat.json",
+   "judul": "Tabel Bilangan Pangkat 2, 3, dan 4 (1–100)",
+   "materi": "TIU",
+   "deskripsi": "Tabel pangkat 2, 3, dan 4 untuk bilangan 1–100 (dihitung ulang secara programatis, bukan dari OCR).",
+   "halaman": 5,
+   "kata": 224,
+   "subtopik": [
+    "Tabel pangkat 2 (1–100)",
+    "Tabel pangkat 3 (1–100)",
+    "Tabel pangkat 4 (1–100)"
+   ],
+   "jumlahSections": 4
+  },
+  {
+   "id": "tiu-analisis-data",
+   "file": "tiu-analisis-data.json",
+   "judul": "Materi TIU: Analisis Data (Tabel dan Grafik)",
+   "materi": "TIU",
+   "deskripsi": "Bab analisis data sesuai kisi KepmenPANRB 674/2026: membaca tabel, membaca grafik batang, garis, dan lingkaran, persen dan perubahan persen, rata-rata dan perbandingan, serta menarik kesimpulan dari data beserta jebakan lazimnya.",
+   "halaman": 0,
+   "kata": 2047,
+   "subtopik": [
+    "Membaca tabel data",
+    "Membaca grafik",
+    "Persen dan perubahan persen",
+    "Rata-rata dan perbandingan data",
+    "Kesimpulan dari data"
+   ],
+   "jumlahSections": 6
+  },
+  {
+   "id": "tiu-figural-dari-nol",
+   "file": "tiu-figural-dari-nol.json",
+   "judul": "Materi TIU: Penalaran Figural dari Nol",
+   "materi": "TIU",
+   "deskripsi": "Materi penalaran figural untuk pemula mutlak sesuai kisi KepmenPANRB 674/2026: cara membaca matriks 3 kali 3, lalu enam keluarga pola (jumlah elemen, rotasi, pencerminan, gabungan, muncul dan hilang atau XOR, distribusi) satu per satu dari yang termudah, ditutup strategi urutan cek dan jebakan lazim. Setiap bagian berisi satu contoh terkerja bergambar SVG dengan deskripsi kata lengkap dan bedah langkah demi langkah.",
+   "halaman": 0,
+   "kata": 4615,
+   "subtopik": [
+    "Penalaran Figural"
+   ],
+   "jumlahSections": 8
+  },
+  {
+   "id": "f3-tiu-cheat-sheet-topik",
+   "file": "f3-tiu-cheat-sheet-topik.json",
+   "judul": "Cheat Sheet TIU per Topik Kisi",
+   "materi": "TIU",
+   "deskripsi": "Ringkasan rumus, urutan mengerjakan, jebakan, dan contoh mini TIU untuk enam topik kisi. Dibaca cepat sebelum latihan dan pengulangan terakhir.",
+   "halaman": 0,
+   "kata": 1927,
+   "subtopik": [
+    "Kemampuan Numerik",
+    "Analisis Data",
+    "Penalaran Induktif",
+    "Penalaran Logis",
+    "Kemampuan Verbal",
+    "Figural & Matriks"
+   ],
+   "jumlahSections": 6
+  },
+  {
+   "id": "f3-tiu-tips-jebakan",
+   "file": "f3-tiu-tips-jebakan.json",
+   "judul": "Tips & Jebakan TIU per Topik Kisi",
+   "materi": "TIU",
+   "deskripsi": "Tips cara cepat, jebakan pengecoh, dan pengaturan waktu TIU untuk topik Analisis Data, Penalaran Induktif, dan Penalaran Deduktif.",
+   "halaman": 0,
+   "kata": 739,
+   "subtopik": [
+    "Analisis Data",
+    "Penalaran Induktif",
+    "Penalaran Logis"
+   ],
+   "jumlahSections": 3
+  },
+  {
+   "id": "tkp-cheat-sheet",
+   "file": "tkp-cheat-sheet.json",
+   "judul": "Cheat Sheet TKP 2024 by Analitica.id",
+   "materi": "TKP",
+   "deskripsi": "Kartu ringkas TKP: kata kunci dan ciri soal per aspek (profesionalisme, pelayanan publik, jejaring kerja, sosial budaya, TIK, anti radikalisme).",
+   "halaman": 10,
+   "kata": 2075,
+   "subtopik": [
+    "Profesionalisme",
+    "Pelayanan publik",
+    "Jejaring kerja",
+    "Sosial budaya",
+    "Adaptasi terhadap Perkembangan Teknologi Informasi dan Komunikasi",
+    "Anti radikalisme"
+   ],
+   "jumlahSections": 6
+  },
+  {
+   "id": "tkp-karakter-perilaku",
+   "file": "tkp-karakter-perilaku.json",
+   "judul": "Karakter dan Perilaku Kerja ASN",
+   "materi": "TKP",
+   "deskripsi": "Pendalaman 12 aspek TKP: integritas, kejujuran, adaptasi, pengendalian diri, semangat berprestasi, inisiatif, kreativitas dan inovasi, ketekunan, orientasi pelayanan, toleransi, kepedulian lingkungan, dan efisiensi kerja.",
+   "halaman": 0,
+   "kata": 8406,
+   "subtopik": [
+    "Integritas",
+    "Kejujuran",
+    "Kemampuan beradaptasi",
+    "Pengendalian diri",
+    "Semangat berprestasi",
+    "Inisiatif",
+    "Kreativitas dan inovasi",
+    "Ketekunan",
+    "Orientasi pelayanan",
+    "Toleransi",
+    "Kepedulian lingkungan",
+    "Efisiensi kerja"
+   ],
+   "jumlahSections": 12
+  },
+  {
+   "id": "tkp-kartu-sakti",
+   "file": "tkp-kartu-sakti.json",
+   "judul": "Kartu Sakti TKP | Master",
+   "materi": "TKP",
+   "deskripsi": "Referensi cepat TKP: definisi kompetensi, deskripsi level 0–6, dan kata kunci per aspek.",
+   "halaman": 7,
+   "kata": 4341,
+   "subtopik": [
+    "Profesionalisme",
+    "Jejaring kerja",
+    "Pelayanan publik",
+    "Sosial budaya",
+    "Adaptasi terhadap Perkembangan Teknologi Informasi dan Komunikasi",
+    "Integritas",
+    "Adaptasi",
+    "Pengendalian diri",
+    "Kerja sama"
+   ],
+   "jumlahSections": 33
+  },
+  {
+   "id": "tkp-modul",
+   "file": "tkp-modul.json",
+   "judul": "Ringkasan Materi TKP CPNS (Modul TKP)",
+   "materi": "TKP",
+   "deskripsi": "Ringkasan materi TKP per aspek: integritas, adaptasi, pengendalian diri, semangat berprestasi, pelayanan, dan lainnya.",
+   "halaman": 60,
+   "kata": 3017,
+   "subtopik": [
+    "Integritas",
+    "Kejujuran",
+    "Kemampuan beradaptasi",
+    "Pengendalian diri",
+    "Semangat berprestasi",
+    "Inisiatif",
+    "Kreativitas dan inovasi",
+    "Ketekunan",
+    "Orientasi pelayanan",
+    "Toleransi",
+    "Kepedulian lingkungan",
+    "Efisiensi kerja"
+   ],
+   "jumlahSections": 18
+  },
+  {
+   "id": "tkp-rangkuman-temenasn",
+   "file": "tkp-rangkuman-temenasn.json",
+   "judul": "Rangkuman TKP TemenASN",
+   "materi": "TKP",
+   "deskripsi": "Rangkuman narasi per aspek TKP: ciri-ciri, prinsip, dan cara menghadapi soal.",
+   "halaman": 10,
+   "kata": 3765,
+   "subtopik": [
+    "Anti radikalisme",
+    "Jejaring kerja",
+    "Pelayanan publik dan etiket pelayanan",
+    "Profesionalisme",
+    "Adaptasi terhadap Perkembangan Teknologi Informasi dan Komunikasi",
+    "Sosial budaya"
+   ],
+   "jumlahSections": 17
+  },
+  {
+   "id": "f3-tkp-cheat-sheet-topik",
+   "file": "f3-tkp-cheat-sheet-topik.json",
+   "judul": "Cheat Sheet TKP per Aspek Kisi",
+   "materi": "TKP",
+   "deskripsi": "Ringkasan sikap bernilai tinggi, kata kunci, jebakan, dan contoh mini untuk enam aspek TKP sesuai urutan kisi.",
+   "halaman": 0,
+   "kata": 1912,
+   "subtopik": [
+    "Pelayanan Publik",
+    "Jejaring Kerja",
+    "Sosial Budaya",
+    "Adaptasi terhadap Perkembangan TIK",
+    "Anti-Radikalisme",
+    "Profesionalisme"
+   ],
+   "jumlahSections": 6
+  },
+  {
+   "id": "f3-tkp-tips-jebakan",
+   "file": "f3-tkp-tips-jebakan.json",
+   "judul": "Tips & Jebakan TKP per Aspek Kisi",
+   "materi": "TKP",
+   "deskripsi": "Cara cepat membaca soal, mengenali pengecoh khas, dan mengatur waktu untuk enam aspek TKP sesuai urutan kisi.",
+   "halaman": 0,
+   "kata": 1531,
+   "subtopik": [
+    "Pelayanan Publik",
+    "Jejaring Kerja",
+    "Sosial Budaya",
+    "Adaptasi terhadap Perkembangan TIK",
+    "Anti-Radikalisme",
+    "Profesionalisme"
+   ],
+   "jumlahSections": 6
+  }
+ ],
+ "dikecualikan_dari_mvp": [
+  {
+   "judul": "Materi Pokok SKB dengan CAT Pengadaan CPNS TA 2024",
+   "materi": "SKB",
+   "alasan": "SKB ditunda ke fase akhir pengembangan aplikasi."
+  },
+  {
+   "judul": "KepmenPANRB 406/2026 | Nilai Ambang Batas SKD",
+   "materi": "Referensi",
+   "alasan": "Dokumen referensi passing grade, bukan materi belajar per subtopik."
+  },
+  {
+   "judul": "Buku Panduan Peserta CPNS 2026 | JadiASN",
+   "materi": "Panduan",
+   "alasan": "Panduan proses seleksi, bukan materi SKD per subtopik."
+  },
+  {
+   "judul": "Buku Petunjuk Pendaftaran CASN 2024 | BKN",
+   "materi": "Panduan",
+   "alasan": "Panduan pendaftaran SSCASN, bukan materi SKD per subtopik."
+  }
+ ]
 }

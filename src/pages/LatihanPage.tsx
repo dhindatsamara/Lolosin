@@ -1,13 +1,19 @@
-import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import {
-  countByTopic,
   countNewByTopic,
-  getTopics,
+  countTotalByMateri,
   MATERI_LIST,
   MATERI_META,
   type Materi,
 } from '../lib/questions'
+import {
+  daftarTopikKanonik,
+  topikKisiDariId,
+  topikKisiSubtopik,
+  type TopikKanonik,
+} from '../lib/kisi'
+import { TopikIcon } from '../components/TopikIcon'
 import { DRILL_DEFAULT_COUNT } from '../lib/quiz'
 import { reviewCountDue } from '../lib/review'
 import { useStore } from '../lib/store'
@@ -39,31 +45,83 @@ const MATERI_FEATURED: Record<Materi, string> = {
 
 const MATERI_TONE = { TWK: 'twk', TIU: 'tiu', TKP: 'tkp' } as const
 
+/** Warna ubin ikon per subtes (sama dengan kartu topik di Belajar). */
+const MATERI_CHIP: Record<Materi, string> = {
+  TWK: 'bg-twk-soft text-twk',
+  TIU: 'bg-tiu-soft text-tiu',
+  TKP: 'bg-tkp-soft text-tkp',
+}
+
 /**
  * Halaman pemilih drill: pilih materi (TWK/TIU/TKP) lalu topik.
- * Tiap topik menampilkan jumlah soal total, yang sudah dijawab, dan yang
- * masih baru. Satu sesi = 10 soal, soal baru selalu didahulukan.
- * Kartu topik dibuat padat (judul + tombol sebaris, progres di bawah)
- * supaya daftarnya tidak banyak scroll.
+ * Sejak v2.65 daftar topiknya adalah DAFTAR TOPIK KANONIK yang sama
+ * persis dengan halaman Belajar (nama, urutan, jumlah topik; dari
+ * lib/kisi), tampil sebagai kartu seragam berisi jumlah soal,
+ * yang sudah dijawab, dan yang masih baru. Satu sesi = 10 soal,
+ * soal baru selalu didahulukan.
  */
 export function LatihanPage() {
-  const navigate = useNavigate()
+  const location = useLocation()
   const { seenQuestionIds, reviewQueue } = useStore()
-  const [materi, setMateri] = useState<Materi>('TIU')
 
-  const topics = useMemo(() => getTopics(materi), [materi])
-  const counts = useMemo(() => countByTopic(materi), [materi])
+  // Pintu masuk dari pencarian Belajar: state navigasi memilih tab
+  // subtes awal dan menyorot kartu topik tujuannya. Sejak v2.65
+  // state memakai id topik kisi ({ topikKisi }); state lama
+  // ({ subtopik } label mentah) tetap diterima dan dipetakan ke
+  // topik kisinya. Tanpa state, perilaku lama (tab TIU) berlaku.
+  const stateAwal = location.state as
+    | { materi?: string; subtopik?: string; topikKisi?: string }
+    | null
+  const materiAwal: Materi = MATERI_LIST.includes(
+    stateAwal?.materi as Materi,
+  )
+    ? (stateAwal?.materi as Materi)
+    : 'TIU'
+  const sorotAwal: string | null =
+    stateAwal?.materi === materiAwal
+      ? stateAwal?.topikKisi &&
+        topikKisiDariId(materiAwal, stateAwal.topikKisi)
+        ? stateAwal.topikKisi
+        : stateAwal?.subtopik
+          ? (topikKisiSubtopik(materiAwal, stateAwal.subtopik)?.id ?? null)
+          : null
+      : null
+  const [materi, setMateri] = useState<Materi>(materiAwal)
+  const [sorot, setSorot] = useState<string | null>(sorotAwal)
+
+  // Daftar topik = DAFTAR TOPIK KANONIK yang sama persis dengan
+  // halaman Belajar (nama, urutan, jumlah topik; dari lib/kisi).
+  const daftar = useMemo(() => daftarTopikKanonik(materi), [materi])
   const newCounts = useMemo(
     () => countNewByTopic(materi, seenQuestionIds),
     [materi, seenQuestionIds],
   )
   const jumlahUlas = useMemo(() => reviewCountDue(), [reviewQueue])
 
-  const totalAll = Object.values(counts).reduce((a, b) => a + b, 0)
+  // Gulir baris topik tersorot ke tengah layar sekali saat tampil.
+  useEffect(() => {
+    if (!sorot) return
+    const el = document.getElementById('topik-sorot')
+    if (el) {
+      const t = setTimeout(
+        () => el.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+        350,
+      )
+      return () => clearTimeout(t)
+    }
+  }, [sorot, materi])
+
+  const totalAll = useMemo(() => countTotalByMateri(materi), [materi])
   const newAll = Object.values(newCounts).reduce((a, b) => a + b, 0)
 
-  function startDrill(subtopik: string | null) {
-    navigate('/latihan/jalan', { state: { materi, subtopik } })
+  /** State drill satu topik kanonik: label tampil topik + daftar
+   * label subtopik bank di dalamnya (dibaca LatihanJalanPage). */
+  function drillState(item: TopikKanonik) {
+    return {
+      materi,
+      subtopik: item.topik.label,
+      subtopikList: item.subtopikSoal,
+    }
   }
 
   return (
@@ -147,7 +205,10 @@ export function LatihanPage() {
             <button
               key={m}
               type="button"
-              onClick={() => setMateri(m)}
+              onClick={() => {
+                setMateri(m)
+                if (m !== materiAwal) setSorot(null)
+              }}
               aria-pressed={materi === m}
               className={cx(
                 'rounded-2xl border px-2 py-2.5 text-center transition-all active:scale-[0.98]',
@@ -172,31 +233,77 @@ export function LatihanPage() {
         <h2 className="mb-2 font-display text-base font-extrabold">
           Pilih topik {materi}
         </h2>
-        <div className="grid gap-2 lg:grid-cols-2">
-          {/* Semua topik */}
-          <TopicRow
-            title={`Semua topik ${materi}`}
-            subtitle="Campuran dari seluruh topik"
-            total={totalAll}
-            baru={newAll}
-            materi={materi}
-            featured
-            onStart={() => startDrill(null)}
-          />
 
-          {topics.map((topic) => (
-            <TopicRow
-              key={topic}
-              title={topic}
-              total={counts[topic] ?? 0}
-              baru={newCounts[topic] ?? 0}
+        {/* Semua topik: campuran seluruh bank subtes, termasuk label
+            generik dan pendukung yang tidak masuk topik kisi. */}
+        <Link
+          to="/latihan/jalan"
+          state={{ materi, subtopik: null }}
+          className="block"
+        >
+          <article
+            className={cx(
+              'card-lift reveal-soft flex flex-col gap-2 rounded-2xl border border-line bg-white p-4 shadow-soft',
+              MATERI_FEATURED[materi],
+            )}
+          >
+            <div className="flex items-center gap-3">
+              <span
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-primary-700"
+                aria-hidden="true"
+              >
+                <TargetIcon width={22} height={22} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="font-display text-base font-extrabold">
+                  Semua topik {materi}
+                </h3>
+                <p className="mt-0.5 text-sm leading-relaxed text-ink/60">
+                  Campuran dari seluruh topik · {totalAll} soal latihan
+                </p>
+              </div>
+              <span className="flex shrink-0 items-center gap-1 font-display text-sm font-extrabold text-primary-700">
+                Mulai
+                <ChevronRightIcon width={16} height={16} aria-hidden="true" />
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <ProgressBar
+                value={totalAll - newAll}
+                max={totalAll}
+                tone={MATERI_TONE[materi]}
+                label={`Progres semua topik ${materi}`}
+                className="flex-1"
+              />
+              <p className="shrink-0 text-[11px] font-medium whitespace-nowrap text-ink/60">
+                {totalAll - newAll}/{totalAll} dijawab
+              </p>
+              {newAll > 0 && (
+                <Badge tone={MATERI_TONE[materi]} className="shrink-0">
+                  {newAll} baru
+                </Badge>
+              )}
+            </div>
+          </article>
+        </Link>
+
+        <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-3">
+          {daftar.map((item) => (
+            <KanonikTopicCard
+              key={item.topik.id}
+              item={item}
               materi={materi}
-              onStart={() => startDrill(topic)}
+              baru={item.subtopikSoal.reduce(
+                (n, label) => n + (newCounts[label] ?? 0),
+                0,
+              )}
+              highlighted={sorot === item.topik.id}
+              state={drillState(item)}
             />
           ))}
         </div>
 
-        {topics.length === 0 && (
+        {daftar.length === 0 && (
           <p className="mt-2 text-sm text-ink/60">
             Waduh, soal {materi} belum ada di bank soal.
           </p>
@@ -206,84 +313,80 @@ export function LatihanPage() {
   )
 }
 
-interface TopicRowProps {
-  title: string
-  subtitle?: string
-  total: number
-  baru: number
-  materi: Materi
-  featured?: boolean
-  onStart: () => void
-}
-
-function TopicRow({
-  title,
-  subtitle,
-  total,
-  baru,
+/**
+ * Kartu satu topik kanonik di daftar Latihan (v2.65): ikon topik +
+ * nama + "Y soal latihan" + progres, strukturnya sama persis
+ * dengan kartu topik di Belajar (nama dan urutannya pun sama,
+ * dari lib/kisi) supaya ukurannya seragam. Seluruh kartu satu
+ * tautan menuju sesi drill topik itu.
+ */
+function KanonikTopicCard({
+  item,
   materi,
-  featured = false,
-  onStart,
-}: TopicRowProps) {
+  baru,
+  highlighted = false,
+  state,
+}: {
+  item: TopikKanonik
+  materi: Materi
+  baru: number
+  /** Kartu tujuan dari pencarian Belajar: diberi cincin penanda. */
+  highlighted?: boolean
+  state: { materi: Materi; subtopik: string; subtopikList: string[] }
+}) {
+  const total = item.jumlahSoal
   const dijawab = total - baru
   return (
-    <Card
-      padding="none"
-      className={cx(
-        'flex flex-col gap-2 p-3',
-        featured && MATERI_FEATURED[materi],
-        featured && 'lg:col-span-2',
-      )}
+    <Link
+      to="/latihan/jalan"
+      state={state}
+      className="block h-full"
+      id={highlighted ? 'topik-sorot' : undefined}
     >
-      <div className="flex items-center gap-2">
-        <TargetIcon
-          width={16}
-          height={16}
-          className={cx(
-            'shrink-0',
-            materi === 'TWK'
-              ? 'text-twk'
-              : materi === 'TIU'
-                ? 'text-tiu'
-                : 'text-tkp',
-          )}
-        />
-        <p className="min-w-0 flex-1 text-sm leading-snug font-extrabold">
-          {title}
-          {subtitle && (
-            <span className="mt-0.5 block text-xs font-medium text-ink/60">
-              {subtitle}
-            </span>
-          )}
-        </p>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={onStart}
-          disabled={total === 0}
-          className="shrink-0"
-        >
-          Mulai latihan
-        </Button>
-      </div>
-
-      <div className="flex items-center gap-2">
-        <ProgressBar
-          value={dijawab}
-          max={total}
-          tone={MATERI_TONE[materi]}
-          label={`Progres ${title}`}
-          className="flex-1"
-        />
-        <p className="shrink-0 text-[11px] font-medium whitespace-nowrap text-ink/60">
-          {dijawab}/{total} dijawab
-        </p>
-        {baru > 0 && (
-          <Badge tone={MATERI_TONE[materi]} className="shrink-0">
-            {baru} baru
-          </Badge>
+      <article
+        className={cx(
+          'card-lift flex h-full flex-col rounded-2xl border border-line bg-white p-4 shadow-soft',
+          highlighted && 'ring-2 ring-primary-500 ring-offset-2',
         )}
-      </div>
-    </Card>
+      >
+        <div className="flex items-start justify-between gap-2">
+          <span
+            className={cx(
+              'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl',
+              MATERI_CHIP[materi],
+            )}
+            aria-hidden="true"
+          >
+            <TopikIcon topikId={item.topik.id} width={24} height={24} />
+          </span>
+          {baru > 0 && (
+            <Badge tone={MATERI_TONE[materi]} className="shrink-0">
+              {baru} baru
+            </Badge>
+          )}
+        </div>
+        <h3 className="mt-3 font-display text-base leading-snug font-extrabold">
+          {item.topik.label}
+        </h3>
+        <p className="mt-1 text-sm leading-relaxed text-ink/60">
+          {total} soal latihan
+        </p>
+        <div className="mt-3">
+          <ProgressBar
+            value={dijawab}
+            max={total}
+            tone={MATERI_TONE[materi]}
+            label={`Progres ${item.topik.label}`}
+          />
+          <p className="mt-1 text-[11px] font-medium whitespace-nowrap text-ink/60">
+            {dijawab}/{total} dijawab
+          </p>
+        </div>
+        <p className="mt-auto flex items-center gap-1 pt-3 font-display text-sm font-extrabold text-primary-700">
+          Mulai latihan
+          <ChevronRightIcon width={16} height={16} aria-hidden="true" />
+        </p>
+      </article>
+    </Link>
   )
 }

@@ -82,6 +82,8 @@ import { ConfirmModal } from '../components/quiz/ConfirmModal'
 import { QuestionCard } from '../components/quiz/QuestionCard'
 import { TimerDisplay } from '../components/quiz/TimerDisplay'
 import { TryoutPalette } from '../components/quiz/TryoutPalette'
+import { MobileQuestionNav } from '../components/quiz/MobileQuestionNav'
+import { useSessionNav } from '../lib/focusNav'
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -434,6 +436,9 @@ export function TryoutPage() {
   const [showConfirm, setShowConfirm] = useState(false)
   const [showCancelConfirm, setShowCancelConfirm] = useState(false)
   const [showPalette, setShowPalette] = useState(true)
+  // Selama sesi berjalan, bilah navigasi soal menempel di bawah layar
+  // HP menggantikan bottom nav aplikasi (v2.67, lib/focusNav).
+  useSessionNav(mode === 'running')
   const finishedRef = useRef(false)
 
   // Draf anti-refresh (v2.43): identitas pemilik draf (id user bila
@@ -751,7 +756,11 @@ export function TryoutPage() {
         )}
 
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-          <Card padding="none" className="overflow-hidden lg:order-2 lg:sticky lg:top-24">
+          {/* Di HP kartu navigator ini disembunyikan (v2.67): palet
+              nomor yang sama hidup di lembar bawah bilah navigasi
+              soal. Di desktop tetap jadi sidebar lengket seperti
+              sebelumnya. */}
+          <Card padding="none" className="hidden overflow-hidden lg:order-2 lg:sticky lg:top-24 lg:block">
             <button
               type="button"
               onClick={() => setShowPalette((v) => !v)}
@@ -807,8 +816,10 @@ export function TryoutPage() {
 
           {/* Navigasi soal ikon saja (v2.6): chevron tanpa teks,
               aria-label menjelaskan tujuannya. Tetap disabled di
-              ujung (soal pertama / terakhir). */}
-          <div className="grid grid-cols-2 gap-2">
+              ujung (soal pertama / terakhir). Di HP disembunyikan
+              (v2.67) karena Sebelumnya/Berikutnya pindah ke bilah
+              bawah yang menempel; desktop tidak berubah. */}
+          <div className="hidden grid-cols-2 gap-2 lg:grid">
             <Button
               variant="outline"
               onClick={() => goTo(currentIndex - 1)}
@@ -853,6 +864,32 @@ export function TryoutPage() {
           )}
           </div>
         </div>
+        {/* Bilah navigasi soal menempel di bawah khusus HP (v2.67):
+            Sebelumnya/Berikutnya + palet nomor yang sama persis
+            (TryoutPalette) di dalam lembar bawah, jadi peserta tidak
+            perlu scroll ke atas buat pindah soal. Desktop tidak
+            menampilkan bilah ini sama sekali. */}
+        <MobileQuestionNav
+          currentIndex={currentIndex}
+          total={total}
+          onPrev={() => goTo(currentIndex - 1)}
+          onNext={() => goTo(currentIndex + 1)}
+          prevDisabled={currentIndex === 0}
+          nextDisabled={currentIndex === total - 1}
+          subLabel={`${answeredCount} dijawab`}
+          renderPalette={(close) => (
+            <TryoutPalette
+              questions={questions}
+              answers={answers}
+              doubted={doubted}
+              currentIndex={currentIndex}
+              onSelect={(index) => {
+                goTo(index)
+                close()
+              }}
+            />
+          )}
+        />
         <ConfirmModal
           open={showCancelConfirm}
           title="Batalkan tryout ini?"

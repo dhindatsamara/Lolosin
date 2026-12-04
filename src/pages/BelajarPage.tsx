@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Badge } from '../components/ui/Badge'
 import { Card } from '../components/ui/Card'
@@ -6,18 +6,38 @@ import { ProgressBar } from '../components/ui/ProgressBar'
 import { GuestProgressWarning } from '../components/GuestProgressWarning'
 import { Mascot } from '../components/Mascot'
 import { StickyBackButton } from '../components/belajar/StickyBackButton'
-import { BookIcon, CheckIcon, ChevronRightIcon } from '../components/icons'
+import {
+  BookIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  InfoIcon,
+  XIcon,
+} from '../components/icons'
 import { MateriMotifMini, MateriWatermark } from '../components/motifs'
 import {
+  cleanJudul,
   getCheatSheetGroupByMateri,
-  getMateriGroupsByMateri,
+  getMateriGroups,
+  groupEntriesBySubtopik,
   groupReadProgress,
+  groupSections,
   isCheatSheetGroup,
   materiReadProgress,
-  sortGroupsCheatSheetFirst,
   type MateriGroup,
+  type SectionEntry,
 } from '../lib/materi'
+import {
+  KISI_TOPIK,
+  bagianTopikKanonik,
+  daftarTopikKanonik,
+  indeksKisiGrupMateri,
+  topikKisiDariId,
+  urutkanGrupMateriKisi,
+  type KisiTopik,
+  type TopikKanonik,
+} from '../lib/kisi'
 import { MATERI_LIST, MATERI_META, type Materi } from '../lib/questions'
+import { TopikIcon } from '../components/TopikIcon'
 import {
   TIPS_OSI_PER_SUBTES,
   dokumenPunyaTips,
@@ -481,9 +501,228 @@ function TipsUmumCard({ materi }: { materi: Materi }) {
 }
 
 /**
- * Tampilan drill-down satu subtes: header subtes + daftar dokumennya.
- * Cheat sheet (bila ada) tampil pertama, membentang selebar penuh,
- * dengan kartu featured. Subtes tanpa cheat sheet tampil biasa saja.
+ * Ikon kaca pembesar untuk bilah pencarian (gaya garis yang sama
+ * dengan components/icons, digambar lokal mengikuti pola bilah
+ * pencarian SKB v2.28).
+ */
+function SearchIcon({
+  width = 24,
+  height = 24,
+  className,
+}: {
+  width?: number
+  height?: number
+  className?: string
+}) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={width}
+      height={height}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Pencarian materi + topik latihan (Track G)                          */
+/*                                                                     */
+/* Pencarian klien murni dari data yang sudah dimuat aplikasi: grup    */
+/* materi (judul, deskripsi, subtopik + judul + poin inti bagiannya)   */
+/* dan topik latihan (label topik + label kelompok kisi). Tidak ada    */
+/* panggilan server baru. Hasil tampil terurut subtes lalu kisi.       */
+/* ------------------------------------------------------------------ */
+
+interface HasilMateri {
+  group: MateriGroup
+  /** Judul bagian pertama yang cocok dari dalam grup, bila ada. */
+  bagian?: string
+}
+
+interface HasilLatihan {
+  materi: Materi
+  topik: KisiTopik
+  jumlah: number
+}
+
+function cariGrupMateri(kata: string): HasilMateri[] {
+  const hasil: HasilMateri[] = []
+  for (const materi of MATERI_LIST) {
+    const grupSubtes = urutkanGrupMateriKisi(
+      getMateriGroups().filter((g) => g.materi === materi),
+    )
+    for (const group of grupSubtes) {
+      const labelKisi =
+        KISI_TOPIK[materi][indeksKisiGrupMateri(materi, group.id)]?.label
+      const cocokDangkal =
+        group.judul.toLowerCase().includes(kata) ||
+        group.deskripsi.toLowerCase().includes(kata) ||
+        MATERI_META[materi].nama.toLowerCase().includes(kata) ||
+        group.materi.toLowerCase() === kata ||
+        (labelKisi?.toLowerCase().includes(kata) ?? false)
+      let bagian: string | undefined
+      if (!cocokDangkal) {
+        const entri = groupSections(group).find(
+          ({ section }) =>
+            section.subtopik.toLowerCase().includes(kata) ||
+            section.judul.toLowerCase().includes(kata) ||
+            (section.poin_inti ?? []).some((p) =>
+              p.toLowerCase().includes(kata),
+            ),
+        )
+        bagian = entri?.section.judul
+      }
+      if (cocokDangkal || bagian) hasil.push({ group, bagian })
+    }
+  }
+  return hasil
+}
+
+/**
+ * Hasil latihan dicari di atas DAFTAR TOPIK KANONIK (v2.65), bukan
+ * label subtopik mentah lagi: satu hasil = satu topik kisi, cocok
+ * bila label topiknya, salah satu label subtopik soal di dalamnya,
+ * atau nama subtesnya mengandung kata cari.
+ */
+function cariTopikLatihan(kata: string): HasilLatihan[] {
+  const hasil: HasilLatihan[] = []
+  for (const materi of MATERI_LIST) {
+    for (const item of daftarTopikKanonik(materi)) {
+      if (
+        item.topik.label.toLowerCase().includes(kata) ||
+        item.subtopikSoal.some((label) =>
+          label.toLowerCase().includes(kata),
+        ) ||
+        MATERI_META[materi].nama.toLowerCase().includes(kata)
+      ) {
+        hasil.push({ materi, topik: item.topik, jumlah: item.jumlahSoal })
+      }
+    }
+  }
+  return hasil
+}
+
+/** Kartu hasil latihan: menuju halaman Latihan dengan tab subtes +
+ * sorotan kartu topik kanoniknya (state navigasi dibaca LatihanPage). */
+function LatihanHasilCard({ hasil }: { hasil: HasilLatihan }) {
+  return (
+    <Link
+      to="/latihan"
+      state={{ materi: hasil.materi, topikKisi: hasil.topik.id }}
+      className="block"
+    >
+      <article className="card-lift reveal-soft flex min-h-[64px] items-center gap-3 rounded-2xl border border-line bg-white p-4 shadow-soft">
+        <span
+          className={cx(
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+            MATERI_CHIP[hasil.materi],
+          )}
+          aria-hidden="true"
+        >
+          <TopikIcon topikId={hasil.topik.id} width={22} height={22} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="font-display leading-snug font-extrabold">
+            Latihan {hasil.topik.label}
+          </h3>
+          <p className="mt-0.5 text-sm leading-relaxed text-ink/60">
+            {hasil.materi} • {hasil.jumlah} soal
+          </p>
+        </div>
+        <ChevronRightIcon
+          width={20}
+          height={20}
+          className="shrink-0 text-ink/40"
+          aria-hidden="true"
+        />
+      </article>
+    </Link>
+  )
+}
+
+/**
+ * Kartu satu topik kanonik di daftar Belajar (v2.65): ikon topik +
+ * nama + hitungan jujur "X bagian materi · Y soal" + chevron.
+ * Semua kartu strukturnya sama persis supaya ukurannya seragam
+ * (aturan grid Dhinda). Ketuk kartu membuka tampilan topik.
+ */
+function BelajarTopikCard({
+  materi,
+  item,
+  readSections,
+}: {
+  materi: Materi
+  item: TopikKanonik
+  readSections: string[]
+}) {
+  const readSet = new Set(readSections)
+  const dibaca = bagianTopikKanonik(materi, item.topik.id).filter((e) =>
+    readSet.has(e.section.id),
+  ).length
+  const selesai = item.jumlahBagian > 0 && dibaca >= item.jumlahBagian
+  const subjudul =
+    [
+      item.jumlahBagian > 0 ? `${item.jumlahBagian} bagian materi` : null,
+      item.jumlahSoal > 0 ? `${item.jumlahSoal} soal` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ') || 'Belum ada isi'
+
+  return (
+    <Link
+      to={`/belajar?subtes=${materi.toLowerCase()}&topik=${item.topik.id}`}
+      className="block h-full"
+    >
+      <article className="card-lift reveal-soft flex h-full flex-col rounded-2xl border border-line bg-white p-4 shadow-soft">
+        <div className="flex items-start justify-between gap-2">
+          <span
+            className={cx(
+              'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl',
+              MATERI_CHIP[materi],
+            )}
+            aria-hidden="true"
+          >
+            <TopikIcon topikId={item.topik.id} width={24} height={24} />
+          </span>
+          {selesai ? (
+            <Badge tone="green">
+              <CheckIcon width={12} height={12} className="mr-1" />
+              Selesai
+            </Badge>
+          ) : (
+            <ChevronRightIcon
+              width={20}
+              height={20}
+              className="mt-1 shrink-0 text-ink/40"
+              aria-hidden="true"
+            />
+          )}
+        </div>
+        <h3 className="mt-3 font-display text-base leading-snug font-extrabold">
+          {item.topik.label}
+        </h3>
+        <p className="mt-1 text-sm leading-relaxed text-ink/60">{subjudul}</p>
+      </article>
+    </Link>
+  )
+}
+
+/**
+ * Tampilan drill-down satu subtes (v2.65): header subtes + cheat
+ * sheet featured (bila ada) + DAFTAR TOPIK KANONIK yang sama persis
+ * dengan daftar di halaman Latihan (nama, urutan, dan jumlah topik
+ * dari lib/kisi). Dokumen materi tetap terjangkau lewat pencarian
+ * dan lewat bagian-bagian di dalam tampilan topik.
  */
 function SubtesView({
   materi,
@@ -493,18 +732,22 @@ function SubtesView({
   readSections: string[]
 }) {
   const navigate = useNavigate()
-  const groups = sortGroupsCheatSheetFirst(getMateriGroupsByMateri(materi))
+  const cheatSheet = getCheatSheetGroupByMateri(materi)
+  const topikList = daftarTopikKanonik(materi)
   const progress = materiReadProgress(materi, readSections)
   const motif = MATERI_MOTIF[materi]
+  const readSet = new Set(readSections)
 
-  // Tujuan tombol Mulai Belajar (v2.25): dokumen pertama dalam
-  // urutan tampil yang belum selesai dibaca, supaya pengguna yang
-  // sudah punya progres langsung melanjutkan. Bila semua dokumen
-  // sudah selesai, kembali ke dokumen pertama.
-  const grupTujuan =
-    groups.find(
-      (group) => groupReadProgress(group, readSections).percent < 100,
-    ) ?? groups[0]
+  // Tujuan tombol Mulai Belajar: topik pertama dalam urutan kisi
+  // yang masih punya bagian belum dibaca, supaya pengguna yang
+  // sudah punya progres langsung melanjutkan. Bila semua topik
+  // sudah selesai dibaca, kembali ke topik pertama.
+  const topikTujuan =
+    topikList.find((item) =>
+      bagianTopikKanonik(materi, item.topik.id).some(
+        (e) => !readSet.has(e.section.id),
+      ),
+    ) ?? topikList[0]
 
   return (
     <div className="flex flex-col gap-6">
@@ -555,10 +798,14 @@ function SubtesView({
           {/* Tombol primer Mulai Belajar (v2.25): jalan pintas ke
               dokumen berikutnya yang belum selesai, tanpa harus
               memilih kartu satu per satu. */}
-          {grupTujuan && (
+          {topikTujuan && (
             <button
               type="button"
-              onClick={() => navigate(`/belajar/${grupTujuan.id}`)}
+              onClick={() =>
+                navigate(
+                  `/belajar?subtes=${materi.toLowerCase()}&topik=${topikTujuan.topik.id}`,
+                )
+              }
               className="mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3 font-display text-base font-extrabold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:w-auto sm:min-w-56"
             >
               Mulai Belajar
@@ -572,26 +819,538 @@ function SubtesView({
         </div>
       </Card>
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        {groups.map((group) => {
-          const featured = isCheatSheetGroup(group)
-          return (
-            <GroupCard
-              key={group.id}
-              group={group}
+      {cheatSheet && (
+        <GroupCard group={cheatSheet} readSections={readSections} featured />
+      )}
+
+      <section aria-label={`Topik ${materi}`}>
+        <h2 className="mb-2 font-display text-base font-extrabold">
+          Topik sesuai kisi-kisi
+        </h2>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+          {topikList.map((item) => (
+            <BelajarTopikCard
+              key={item.topik.id}
+              materi={materi}
+              item={item}
               readSections={readSections}
-              featured={featured}
-              className={featured ? 'lg:col-span-2' : undefined}
             />
-          )
-        })}
-      </div>
+          ))}
+        </div>
+      </section>
 
       {/* v2.29: blok 10 tips umum diganti kartu tips umum yang bisa
           dilipat; kartu Trik Berhitung Cepat khusus TIU tetap di
           posisi yang sama seperti v2.25. */}
       <TipsUmumCard materi={materi} />
       {materi === 'TIU' && <TrikHitungCepatCard />}
+    </div>
+  )
+}
+
+/** Kartu satu bagian materi di tampilan topik: judul + dokumen asal
+ * + status baca, menuju pembaca bagian. Meniru kartu bagian di
+ * halaman detail materi, ditambah nama dokumen karena satu topik
+ * mengumpulkan bagian dari banyak dokumen. */
+function TopicSectionCard({
+  entry,
+  isRead,
+}: {
+  entry: SectionEntry
+  isRead: boolean
+}) {
+  const { doc, section } = entry
+  return (
+    <Link to={`/belajar/${doc.id}/${section.id}`} className="block h-full">
+      <article
+        className={cx(
+          'card-lift reveal-soft flex h-full items-start gap-3 rounded-2xl border p-4 shadow-soft',
+          isRead
+            ? 'border-primary-200 bg-primary-50'
+            : 'border-line bg-white',
+        )}
+      >
+        <span
+          className={cx(
+            'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border',
+            isRead
+              ? 'border-primary-600 bg-primary-600 text-white'
+              : 'border-ink/40 text-transparent',
+          )}
+          aria-label={isRead ? 'Sudah dibaca' : 'Belum dibaca'}
+        >
+          <CheckIcon width={14} height={14} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h4
+            className={cx(
+              'line-clamp-2 text-base leading-snug font-bold',
+              isRead && 'text-ink/70',
+            )}
+          >
+            {section.judul}
+          </h4>
+          <p className="mt-1 text-xs font-semibold text-ink/50">
+            {cleanJudul(doc.judul)} ·{' '}
+            {isRead ? 'Sudah dibaca' : 'Belum dibaca'}
+          </p>
+        </div>
+        <ChevronRightIcon
+          width={18}
+          height={18}
+          className="mt-0.5 shrink-0 text-ink/40"
+          aria-hidden="true"
+        />
+      </article>
+    </Link>
+  )
+}
+
+/** Awalan judul bagian khusus (Track F3): tips per topik dan
+ * cheat sheet per topik. Dipakai tampilan topik untuk memberi
+ * perlakuan tampilan yang beda pada dua jenis bagian ini. */
+const AWALAN_TIPS_JEBAKAN = 'Tips & Jebakan:'
+const AWALAN_CHEAT_SHEET = 'Cheat Sheet:'
+
+/**
+ * Kotak Tips Osi di tampilan topik: bagian "Tips & Jebakan:"
+ * dirender sebagai callout maskot, bukan kartu daftar biasa.
+ * Isinya tetap isi bagian itu sendiri (judul bagian + poin inti
+ * sebagai sorotan, tampil langsung tanpa lipatan), tidak ada
+ * teks baru yang dikarang. Hanya SATU kotak ini per halaman
+ * topik (entri tips pertama, dipilih di TopicView), mengikuti
+ * aturan desain bahwa Osi tidak tampil menonjol dua kali dalam
+ * satu layar.
+ *
+ * Rasa UI/UX (mandat Dhinda 4 Des 21:41): mobile-first, avatar
+ * 56px mendampingi teks (tidak mendominasi lebar HP), keluarga
+ * warna amber (krem accent-50 + strip accent-400 + pil label)
+ * supaya langsung ketahuan beda dari kartu materi biasa dalam
+ * sekali lirik, sementara kartu cheat sheet memakai keluarga
+ * hijau; halaman topik tetap tenang, tidak ramai warna. Radius,
+ * bayangan, dan padding mengikuti kartu topik v2.65.
+ */
+function TipsOsiCard({
+  entry,
+  isRead,
+}: {
+  entry: SectionEntry
+  isRead: boolean
+}) {
+  const { doc, section } = entry
+  const poin = section.poin_inti ?? []
+  return (
+    <Link
+      to={`/belajar/${doc.id}/${section.id}`}
+      className="block h-full lg:col-span-2"
+    >
+      <article className="card-lift reveal-soft relative flex h-full gap-3 overflow-hidden rounded-2xl border border-accent-300 bg-accent-50 p-4 shadow-soft sm:gap-4 sm:p-5">
+        <span
+          className="absolute inset-x-0 top-0 h-1.5 bg-accent-400"
+          aria-hidden="true"
+        />
+        <Mascot mood="semangat" size={56} className="mt-1 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4>
+              <span className="inline-flex items-center rounded-full bg-accent-400 px-3 py-1 font-display text-base leading-snug font-extrabold text-ink">
+                Tips {MASCOT_NAME}
+              </span>
+            </h4>
+            {isRead && (
+              <Badge tone="green">
+                <CheckIcon width={12} height={12} className="mr-1" />
+                Sudah dibaca
+              </Badge>
+            )}
+          </div>
+          <p className="mt-2.5 text-base leading-snug font-bold">
+            {section.judul}
+          </p>
+          {poin.length > 0 && (
+            <ul className="mt-2 flex flex-col gap-2">
+              {poin.map((p) => (
+                <li
+                  key={p}
+                  className="flex items-start gap-2 text-base leading-relaxed text-ink/75"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary-600"
+                  />
+                  <span>{p}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3 text-xs font-semibold text-ink/50">
+            {cleanJudul(doc.judul)} · Ketuk untuk baca lengkapnya
+          </p>
+        </div>
+        <ChevronRightIcon
+          width={20}
+          height={20}
+          className="hidden shrink-0 self-center text-ink/40 sm:block"
+          aria-hidden="true"
+        />
+      </article>
+    </Link>
+  )
+}
+
+/**
+ * Kartu bagian "Cheat Sheet:" di tampilan topik: gaya pembeda
+ * non-Osi berkeluarga hijau (border + latar primary lembut,
+ * lencana bintang hijau) supaya tetap terasa istimewa tanpa
+ * menampilkan Osi kedua di halaman yang sama, dan tetap satu
+ * keluarga DNA dengan kotak Tips Osi yang amber.
+ */
+function CheatSheetSectionCard({
+  entry,
+  isRead,
+}: {
+  entry: SectionEntry
+  isRead: boolean
+}) {
+  const { doc, section } = entry
+  return (
+    <Link to={`/belajar/${doc.id}/${section.id}`} className="block h-full">
+      <article className="card-lift reveal-soft flex h-full items-start gap-3 rounded-2xl border border-primary-300 bg-primary-50 p-4 shadow-soft">
+        <span
+          className={cx(
+            'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border',
+            isRead
+              ? 'border-primary-600 bg-primary-600 text-white'
+              : 'border-ink/40 text-transparent',
+          )}
+          aria-label={isRead ? 'Sudah dibaca' : 'Belum dibaca'}
+        >
+          <CheckIcon width={14} height={14} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <Badge tone="green">
+            <span aria-hidden="true">★</span> Cheat Sheet
+          </Badge>
+          <h4
+            className={cx(
+              'mt-1.5 line-clamp-2 text-base leading-snug font-bold',
+              isRead && 'text-ink/70',
+            )}
+          >
+            {section.judul}
+          </h4>
+          <p className="mt-1 text-xs font-semibold text-ink/50">
+            {cleanJudul(doc.judul)} ·{' '}
+            {isRead ? 'Sudah dibaca' : 'Belum dibaca'}
+          </p>
+        </div>
+        <ChevronRightIcon
+          width={18}
+          height={18}
+          className="mt-0.5 shrink-0 text-ink/40"
+          aria-hidden="true"
+        />
+      </article>
+    </Link>
+  )
+}
+
+/**
+ * Tampilan satu topik kisi (v2.65): seluruh bagian materi yang
+ * subtopiknya terpetakan ke topik ini, dikumpulkan lintas dokumen
+ * memakai pemetaan label ke kisi di lib/kisi, dikelompokkan per
+ * label subtopik. Di bawahnya ada jalan pintas ke latihan topik
+ * yang sama, karena daftar topiknya kini satu untuk Belajar dan
+ * Latihan.
+ */
+function TopicView({
+  materi,
+  topik,
+  readSections,
+}: {
+  materi: Materi
+  topik: KisiTopik
+  readSections: string[]
+}) {
+  const navigate = useNavigate()
+  const entries = bagianTopikKanonik(materi, topik.id)
+
+  // Pencarian di dalam topik (v2.65b, perintah Dhinda 4 Des):
+  // tampilan topik isinya paling banyak, jadi daftar bagiannya
+  // perlu bisa disaring tanpa keluar dari topik ini. Cocokkan
+  // judul bagian, poin inti, dan judul dokumen asal. Murni klien
+  // dari data yang sudah dimuat; urutan bagian tidak berubah
+  // karena saringan mempertahankan urutan lalu dikelompokkan
+  // ulang per subtopik seperti tampilan penuhnya.
+  const [cariTopik, setCariTopik] = useState('')
+  const kataTopik = cariTopik.trim().toLowerCase()
+  const mencariTopik = kataTopik.length > 0
+  const entriesTampil = mencariTopik
+    ? entries.filter(
+        (e) =>
+          e.section.judul.toLowerCase().includes(kataTopik) ||
+          (e.section.poin_inti ?? []).some((p) =>
+            p.toLowerCase().includes(kataTopik),
+          ) ||
+          cleanJudul(e.doc.judul).toLowerCase().includes(kataTopik),
+      )
+    : entries
+  const groups = groupEntriesBySubtopik(entriesTampil)
+  const readSet = new Set(readSections)
+  // Tepat satu kotak Tips Osi per halaman topik: entri "Tips &
+  // Jebakan:" pertama dalam urutan topik penuh (bukan hasil
+  // saringan pencarian), supaya Osi tidak tampil menonjol dua
+  // kali dalam satu layar. Entri tips berikutnya, bila ada,
+  // tetap tampil sebagai kartu biasa.
+  const entriTipsPertama = entries.find((e) =>
+    e.section.judul.startsWith(AWALAN_TIPS_JEBAKAN),
+  )
+  const kunciTipsOsi = entriTipsPertama
+    ? `${entriTipsPertama.doc.id}-${entriTipsPertama.section.id}`
+    : null
+  const dibaca = entries.filter((e) => readSet.has(e.section.id)).length
+  const percent =
+    entries.length > 0 ? Math.round((dibaca / entries.length) * 100) : 0
+  const berikut =
+    entries.find((e) => !readSet.has(e.section.id)) ?? entries[0]
+  const jumlahSoal =
+    daftarTopikKanonik(materi).find((t) => t.topik.id === topik.id)
+      ?.jumlahSoal ?? 0
+
+  return (
+    <div className="flex flex-col gap-6">
+      <StickyBackButton to={`/belajar?subtes=${materi.toLowerCase()}`} />
+
+      <Card className="reveal-soft relative overflow-hidden">
+        <MateriWatermark
+          materi={materi}
+          className={cx(
+            'absolute -top-1 right-2 h-24 w-36 text-6xl opacity-10',
+            MATERI_WATERMARK[materi],
+          )}
+        />
+        <div className="relative">
+          <div className="flex items-start gap-3">
+            <span
+              className={cx(
+                'flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl',
+                MATERI_CHIP[materi],
+              )}
+              aria-hidden="true"
+            >
+              <TopikIcon topikId={topik.id} width={26} height={26} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-xl font-extrabold">
+                  {topik.label}
+                </h2>
+                <Badge tone={MATERI_TONE[materi]}>
+                  {MATERI_META[materi].nama}
+                </Badge>
+              </div>
+              <p className="mt-1 text-sm leading-relaxed text-ink/60">
+                {entries.length} bagian materi · {jumlahSoal} soal latihan
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 flex items-center gap-3">
+            <ProgressBar
+              value={dibaca}
+              max={entries.length}
+              tone={MATERI_TONE[materi]}
+              label={`Progres baca ${topik.label}`}
+              className="flex-1"
+            />
+            <span className="shrink-0 text-xs font-extrabold text-ink/60">
+              {statusBaca(percent)}
+            </span>
+          </div>
+          {berikut && (
+            <button
+              type="button"
+              onClick={() =>
+                navigate(`/belajar/${berikut.doc.id}/${berikut.section.id}`)
+              }
+              className="mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3 font-display text-base font-extrabold text-white hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 sm:w-auto sm:min-w-56"
+            >
+              {percent >= 100
+                ? 'Baca ulang'
+                : dibaca > 0
+                  ? 'Lanjut baca'
+                  : 'Mulai baca'}
+              <ChevronRightIcon width={18} height={18} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </Card>
+
+      {/* Kotak cari di dalam topik (v2.65b): pola visual sama
+          dengan pencarian akar Track G. Hanya menyaring daftar
+          bagian topik yang sedang dibuka ini. */}
+      {entries.length > 0 && (
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault()
+            document.getElementById('belajar-cari-topik')?.blur()
+          }}
+        >
+          <label
+            htmlFor="belajar-cari-topik"
+            className="mb-1 block text-xs font-extrabold tracking-wide text-ink/70 uppercase"
+          >
+            Cari di topik {topik.label}
+          </label>
+          <div className="relative">
+            <SearchIcon
+              width={20}
+              height={20}
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink/40"
+            />
+            <input
+              id="belajar-cari-topik"
+              type="search"
+              value={cariTopik}
+              onChange={(e) => setCariTopik(e.target.value)}
+              placeholder="Cari bagian di topik ini, mis. deret"
+              className="min-h-12 w-full min-w-0 rounded-xl border border-line bg-white py-2 pr-12 pl-10 text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {mencariTopik && (
+              <button
+                type="button"
+                aria-label="Bersihkan pencarian topik"
+                onClick={() => {
+                  setCariTopik('')
+                  document.getElementById('belajar-cari-topik')?.focus()
+                }}
+                className="absolute top-1/2 right-0.5 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-ink/50 hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-2 focus-visible:outline-primary-600"
+              >
+                <XIcon width={18} height={18} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {mencariTopik && entriesTampil.length > 0 && (
+            <p
+              className="mt-2 text-sm leading-relaxed text-ink/60"
+              role="status"
+            >
+              {entriesTampil.length} dari {entries.length} bagian cocok
+              dengan &ldquo;{cariTopik.trim()}&rdquo;.
+            </p>
+          )}
+        </form>
+      )}
+
+      {entries.length === 0 ? (
+        <Card>
+          <p className="text-base leading-relaxed font-bold text-ink/80">
+            Materi topik ini belum tersedia. Latihannya tetap bisa
+            dikerjakan dari halaman Latihan.
+          </p>
+        </Card>
+      ) : mencariTopik && entriesTampil.length === 0 ? (
+        <Card className="flex items-start gap-3">
+          <InfoIcon
+            width={22}
+            height={22}
+            className="mt-0.5 shrink-0 text-primary-600"
+            aria-hidden="true"
+          />
+          <div>
+            <p className="text-base leading-relaxed font-bold text-ink/80">
+              Tidak ketemu di topik ini untuk &ldquo;{cariTopik.trim()}
+              &rdquo;. Coba kata lain, atau hapus pencarian buat lihat
+              semua {entries.length} bagian topik ini lagi.
+            </p>
+            <button
+              type="button"
+              onClick={() => setCariTopik('')}
+              className="mt-3 flex min-h-[48px] items-center rounded-xl border border-primary-300 bg-white px-4 font-display text-sm font-extrabold text-primary-700 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+            >
+              Hapus pencarian
+            </button>
+          </div>
+        </Card>
+      ) : (
+        groups.map((g) => (
+          <section
+            key={g.subtopik}
+            aria-label={g.subtopik}
+            className="flex flex-col gap-3"
+          >
+            <h3 className="font-display text-base font-extrabold">
+              {g.subtopik}
+            </h3>
+            <div className="grid gap-3 lg:grid-cols-2">
+              {g.entries.map((entry) => {
+                const kunci = `${entry.doc.id}-${entry.section.id}`
+                const sudahDibaca = readSet.has(entry.section.id)
+                if (kunci === kunciTipsOsi) {
+                  return (
+                    <TipsOsiCard
+                      key={kunci}
+                      entry={entry}
+                      isRead={sudahDibaca}
+                    />
+                  )
+                }
+                if (entry.section.judul.startsWith(AWALAN_CHEAT_SHEET)) {
+                  return (
+                    <CheatSheetSectionCard
+                      key={kunci}
+                      entry={entry}
+                      isRead={sudahDibaca}
+                    />
+                  )
+                }
+                return (
+                  <TopicSectionCard
+                    key={kunci}
+                    entry={entry}
+                    isRead={sudahDibaca}
+                  />
+                )
+              })}
+            </div>
+          </section>
+        ))
+      )}
+
+      {jumlahSoal > 0 && (
+        <Link
+          to="/latihan"
+          state={{ materi, topikKisi: topik.id }}
+          className="block"
+          aria-label={`Latihan ${topik.label}: ${jumlahSoal} soal`}
+        >
+          <article className="card-lift reveal-soft flex min-h-[64px] items-center gap-3 rounded-2xl border border-primary-200 bg-primary-50 p-4 shadow-soft">
+            <span
+              className={cx(
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+                MATERI_CHIP[materi],
+              )}
+              aria-hidden="true"
+            >
+              <TopikIcon topikId={topik.id} width={22} height={22} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="font-display leading-snug font-extrabold">
+                Latihan {topik.label}
+              </h3>
+              <p className="mt-0.5 text-sm leading-relaxed text-ink/60">
+                {jumlahSoal} soal latihan topik ini
+              </p>
+            </div>
+            <ChevronRightIcon
+              width={20}
+              height={20}
+              className="shrink-0 text-ink/40"
+              aria-hidden="true"
+            />
+          </article>
+        </Link>
+      )}
     </div>
   )
 }
@@ -614,19 +1373,46 @@ export function BelajarPage() {
   const subtes = MATERI_LIST.includes(subtesParam as Materi)
     ? (subtesParam as Materi)
     : undefined
+  // Tampilan topik (v2.65): ?topik=<id kisi> di dalam subtes.
+  // Id yang tidak dikenal untuk subtes itu kembali ke daftar topik.
+  const topikParam = searchParams.get('topik') ?? ''
+  const topikAktif = subtes
+    ? topikKisiDariId(subtes, topikParam)
+    : undefined
+
+  // Pencarian (Track G): hanya di tampilan akar. Kata terisi ->
+  // daftar biasa diganti hasil saringan materi + topik latihan;
+  // dibersihkan -> daftar penuh terurut kisi tampil lagi.
+  const [cari, setCari] = useState('')
+  const kata = cari.trim().toLowerCase()
+  const mencari = kata.length > 0
+  const hasilMateri = useMemo(
+    () => (mencari ? cariGrupMateri(kata) : []),
+    [mencari, kata],
+  )
+  const hasilLatihan = useMemo(
+    () => (mencari ? cariTopikLatihan(kata) : []),
+    [mencari, kata],
+  )
 
   // ScrollToTop di App hanya bereaksi ke pathname; perubahan
   // ?subtes= tidak mengganti pathname, jadi scroll manual ke atas
   // setiap kali tampilan berubah.
   useEffect(() => {
     window.scrollTo(0, 0)
-  }, [subtes])
+  }, [subtes, topikParam])
 
   return (
     <div className="flex flex-col gap-6">
       <GuestProgressWarning />
 
-      {subtes ? (
+      {subtes && topikAktif ? (
+        <TopicView
+          materi={subtes}
+          topik={topikAktif}
+          readSections={readSections}
+        />
+      ) : subtes ? (
         <SubtesView materi={subtes} readSections={readSections} />
       ) : (
         <>
@@ -640,6 +1426,151 @@ export function BelajarPage() {
               selesai dibaca dapat 5 XP.
             </p>
           </header>
+
+          {/* Bilah pencarian (Track G, pola v2.28 SKB): ikon kaca
+              pembesar di dalam kolom, tombol "Cari" terlihat, tombol
+              bersihkan (x) saat terisi. Menyaring langsung saat
+              mengetik; tombol Cari hanya memperjelas. */}
+          <form
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault()
+              document.getElementById('belajar-cari')?.blur()
+            }}
+          >
+            <label
+              htmlFor="belajar-cari"
+              className="mb-1 block text-xs font-extrabold tracking-wide text-ink/70 uppercase"
+            >
+              Cari materi atau topik latihan
+            </label>
+            <div className="flex items-stretch gap-2">
+              <div className="relative min-w-0 flex-1">
+                <SearchIcon
+                  width={20}
+                  height={20}
+                  className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink/40"
+                />
+                <input
+                  id="belajar-cari"
+                  type="search"
+                  value={cari}
+                  onChange={(e) => setCari(e.target.value)}
+                  placeholder="Cari materi atau topik, mis. deret angka"
+                  className="min-h-12 w-full min-w-0 rounded-xl border border-line bg-white py-2 pr-12 pl-10 text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 [&::-webkit-search-cancel-button]:hidden"
+                />
+                {mencari && (
+                  <button
+                    type="button"
+                    aria-label="Bersihkan pencarian"
+                    onClick={() => {
+                      setCari('')
+                      document.getElementById('belajar-cari')?.focus()
+                    }}
+                    className="absolute top-1/2 right-0.5 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-ink/50 hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-2 focus-visible:outline-primary-600"
+                  >
+                    <XIcon width={18} height={18} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="submit"
+                className="flex min-h-12 shrink-0 items-center gap-1.5 rounded-xl bg-primary-600 px-4 py-2.5 font-display text-base font-extrabold text-white shadow-soft hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+              >
+                <SearchIcon width={18} height={18} />
+                Cari
+              </button>
+            </div>
+          </form>
+
+          {mencari ? (
+            <div className="flex flex-col gap-6">
+              <p className="text-base leading-relaxed text-ink/70" role="status">
+                Hasil untuk{' '}
+                <span className="font-extrabold text-ink">
+                  &ldquo;{cari.trim()}&rdquo;
+                </span>
+                : {hasilMateri.length} materi, {hasilLatihan.length} topik
+                latihan.
+              </p>
+
+              {hasilMateri.length === 0 && hasilLatihan.length === 0 && (
+                <Card className="flex items-start gap-3">
+                  <InfoIcon
+                    width={22}
+                    height={22}
+                    className="mt-0.5 shrink-0 text-primary-600"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="text-base leading-relaxed font-bold text-ink/80">
+                      Tidak ketemu untuk &ldquo;{cari.trim()}&rdquo;. Coba
+                      kata lain, misalnya &ldquo;deret&rdquo;,
+                      &ldquo;pancasila&rdquo;, atau
+                      &ldquo;pelayanan&rdquo;.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setCari('')}
+                      className="mt-3 flex min-h-[48px] items-center rounded-xl border border-primary-300 bg-white px-4 font-display text-sm font-extrabold text-primary-700 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+                    >
+                      Hapus pencarian
+                    </button>
+                  </div>
+                </Card>
+              )}
+
+              {hasilMateri.length > 0 && (
+                <section aria-label="Hasil materi" className="flex flex-col gap-3">
+                  <h2 className="font-display text-xl font-extrabold">
+                    Materi
+                  </h2>
+                  <div className="grid gap-3 lg:grid-cols-2">
+                    {hasilMateri.map(({ group, bagian }) => {
+                      const featured = isCheatSheetGroup(group)
+                      return (
+                        <div
+                          key={group.id}
+                          className={featured ? 'lg:col-span-2' : undefined}
+                        >
+                          <GroupCard
+                            group={group}
+                            readSections={readSections}
+                            featured={featured}
+                          />
+                          {bagian && (
+                            <p className="mt-1.5 px-1 text-xs leading-relaxed font-medium text-ink/60">
+                              Ada bagian yang cocok: {bagian}
+                            </p>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {hasilLatihan.length > 0 && (
+                <section
+                  aria-label="Hasil topik latihan"
+                  className="flex flex-col gap-3"
+                >
+                  <h2 className="font-display text-xl font-extrabold">
+                    Topik latihan
+                  </h2>
+                  <div className="grid gap-3 lg:grid-cols-2">
+                    {hasilLatihan.map((hasil) => (
+                      <LatihanHasilCard
+                        key={`${hasil.materi}-${hasil.topik.id}`}
+                        hasil={hasil}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          ) : (
+            <>
 
           {/* v2.25: tiga banner lama (Tips & Trik Jawab, Kisi-kisi
               SKB, Tips & Trik Osi) dihapus dari sini. Tips per subtes
@@ -709,6 +1640,8 @@ export function BelajarPage() {
               </article>
             </Link>
           </section>
+            </>
+          )}
         </>
       )}
     </div>

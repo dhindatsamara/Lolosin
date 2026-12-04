@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { getLevel, useStore } from '../lib/store'
+import { useSessionNavActive } from '../lib/focusNav'
 import { getRankTitle } from '../lib/ranks'
 import { usePageTitle } from '../lib/page-title'
 import { FEEDBACK_EMAIL, FEEDBACK_SUBJECT, OFFICIAL_LINKS } from '../lib/site'
@@ -283,6 +284,11 @@ function MoreMenu() {
 function MobileBottomNav() {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
+  // Selama sesi pengerjaan soal aktif (v2.67), bilah navigasi soal
+  // menempel di bawah menggantikan bottom nav ini supaya tidak ada
+  // dua bilah bertumpuk di HP. Desktop tidak terpengaruh (komponen
+  // ini memang khusus mobile).
+  const sessionNav = useSessionNavActive()
   const moreActive = NAV_ITEMS_MORE.some(
     (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
   )
@@ -308,6 +314,8 @@ function MobileBottomNav() {
         ? 'bg-primary-50 text-primary-700'
         : 'text-ink/60 hover:bg-paper hover:text-ink',
     )
+
+  if (sessionNav) return null
 
   return (
     <>
@@ -402,6 +410,10 @@ function MobileBottomNav() {
 function JumpButtons() {
   const [showUp, setShowUp] = useState(false)
   const [showDown, setShowDown] = useState(false)
+  // Selama sesi pengerjaan soal aktif (v2.67), tombol jump di HP
+  // disembunyikan supaya tidak melayang menutupi bilah navigasi soal
+  // di bawah. Di desktop tampil seperti biasa.
+  const sessionNav = useSessionNavActive()
 
   useEffect(() => {
     let raf = 0
@@ -445,7 +457,12 @@ function JumpButtons() {
     )
 
   return (
-    <div className="pointer-events-none fixed right-4 bottom-20 z-40 flex flex-col gap-2 lg:bottom-6">
+    <div
+      className={cx(
+        'pointer-events-none fixed right-4 bottom-20 z-40 flex flex-col gap-2 lg:bottom-6',
+        sessionNav && 'max-lg:hidden',
+      )}
+    >
       <button
         type="button"
         aria-label="Ke atas"

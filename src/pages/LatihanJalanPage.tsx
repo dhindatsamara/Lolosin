@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   getQuestionById,
+  getQuestions,
   isMateri,
   type Materi,
   type Opsi,
@@ -11,6 +12,7 @@ import {
   DRILL_DEFAULT_COUNT,
   pickDrillQuestions,
   scoreQuestion,
+  shuffle,
   type DrillPick,
   type TryoutAnswers,
 } from '../lib/quiz'
@@ -48,12 +50,15 @@ import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { QuestionCard } from '../components/quiz/QuestionCard'
+import { MobileQuestionNav } from '../components/quiz/MobileQuestionNav'
+import { useSessionNav } from '../lib/focusNav'
 import { ConfirmModal } from '../components/quiz/ConfirmModal'
 import { CheckIcon, ChevronRightIcon, XIcon } from '../components/icons'
 
 interface DrillState {
   materi?: unknown
   subtopik?: unknown
+  subtopikList?: unknown
 }
 
 const MATERI_TONE = { TWK: 'twk', TIU: 'tiu', TKP: 'tkp' } as const
@@ -65,6 +70,48 @@ function pickReviewQuestions(): DrillPick {
     .map((entry) => getQuestionById(entry.questionId))
     .filter((q): q is Question => q !== undefined)
   return { questions, rotated: false }
+}
+
+/**
+ * Pilih soal drill untuk SATU TOPIK KISI yang menaungi beberapa
+ * label subtopik bank (v2.65, daftar topik kanonik): pool adalah
+ * gabungan soal semua label di dalam topik itu. Aturan pilihnya
+ * meniru persis pickFromPool di lib/quiz (aturan daur ulang
+ * v2.11: soal baru diutamakan; bila kurang, soal lama yang pernah
+ * salah dulu, lalu yang terlama dilihat). lib/quiz sendiri TIDAK
+ * diubah (ruang lingkup Track E); fungsi ini hanya berjalan bila
+ * state drill membawa `subtopikList`.
+ */
+function pickCombinedDrill(
+  materi: Materi,
+  labels: string[],
+  n: number,
+  seenIds: Iterable<string>,
+  wrongIds: Iterable<string>,
+): DrillPick {
+  const pool = labels.flatMap((label) => getQuestions(materi, label))
+  const seenOrder = Array.isArray(seenIds) ? seenIds : [...seenIds]
+  const seen = new Set(seenOrder)
+  const unseen = shuffle(pool.filter((q) => !seen.has(q.id)))
+  if (unseen.length >= n) {
+    return { questions: unseen.slice(0, n), rotated: false }
+  }
+  const wrong = new Set(wrongIds)
+  const seenIndex = new Map<string, number>()
+  seenOrder.forEach((id, i) => {
+    if (!seenIndex.has(id)) seenIndex.set(id, i)
+  })
+  const seenPool = pool
+    .filter((q) => seen.has(q.id))
+    .sort((a, b) => {
+      const aWrong = wrong.has(a.id) ? 0 : 1
+      const bWrong = wrong.has(b.id) ? 0 : 1
+      if (aWrong !== bWrong) return aWrong - bWrong
+      const aIdx = seenIndex.get(a.id) ?? Number.MAX_SAFE_INTEGER
+      const bIdx = seenIndex.get(b.id) ?? Number.MAX_SAFE_INTEGER
+      return aIdx - bIdx
+    })
+  return { questions: [...unseen, ...seenPool].slice(0, n), rotated: true }
 }
 
 /**
@@ -94,6 +141,14 @@ export function LatihanJalanPage({
     ? (state.materi as Materi)
     : null
   const subtopik = typeof state.subtopik === 'string' ? state.subtopik : null
+  // Daftar label subtopik satu topik kisi (v2.65): bila ada, drill
+  // mengambil soal dari gabungan semua label ini, dan `subtopik`
+  // di atas hanya label tampilnya (nama topik kisi).
+  const subtopikList: string[] = Array.isArray(state.subtopikList)
+    ? state.subtopikList.filter(
+        (s): s is string => typeof s === 'string',
+      )
+    : []
 
   // Soal dipilih sekali saat sesi dimulai, bukan per render, supaya
   // markSeen selama sesi tidak mengubah set soal.
@@ -101,13 +156,21 @@ export function LatihanJalanPage({
     if (isReview) return pickReviewQuestions()
     if (!materi) return null
     const store = getStore()
-    return pickDrillQuestions(
-      materi,
-      subtopik,
-      DRILL_DEFAULT_COUNT,
-      store.seenQuestionIds,
-      store.reviewQueue.map((e) => e.questionId),
-    )
+    return subtopikList.length > 0
+      ? pickCombinedDrill(
+          materi,
+          subtopikList,
+          DRILL_DEFAULT_COUNT,
+          store.seenQuestionIds,
+          store.reviewQueue.map((e) => e.questionId),
+        )
+      : pickDrillQuestions(
+          materi,
+          subtopik,
+          DRILL_DEFAULT_COUNT,
+          store.seenQuestionIds,
+          store.reviewQueue.map((e) => e.questionId),
+        )
   })
   const [index, setIndex] = useState(0)
   const [answers, setAnswers] = useState<TryoutAnswers>({})
@@ -147,6 +210,11 @@ export function LatihanJalanPage({
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [index, finished])
+
+  // Selama sesi drill berjalan (belum selesai), bilah navigasi soal
+  // menempel di bawah layar HP menggantikan bottom nav aplikasi
+  // (v2.67, lib/focusNav).
+  useSessionNav(session !== null && !finished)
 
   if (!isReview && (!materi || !session)) {
     return (
@@ -280,13 +348,21 @@ export function LatihanJalanPage({
     const store = getStore()
     const fresh = isReview
       ? pickReviewQuestions()
-      : pickDrillQuestions(
-          materi as Materi,
-          subtopik,
-          DRILL_DEFAULT_COUNT,
-          store.seenQuestionIds,
-          store.reviewQueue.map((e) => e.questionId),
-        )
+      : subtopikList.length > 0
+        ? pickCombinedDrill(
+            materi as Materi,
+            subtopikList,
+            DRILL_DEFAULT_COUNT,
+            store.seenQuestionIds,
+            store.reviewQueue.map((e) => e.questionId),
+          )
+        : pickDrillQuestions(
+            materi as Materi,
+            subtopik,
+            DRILL_DEFAULT_COUNT,
+            store.seenQuestionIds,
+            store.reviewQueue.map((e) => e.questionId),
+          )
     setSession(fresh)
     setIndex(0)
     setAnswers({})
@@ -526,6 +602,47 @@ export function LatihanJalanPage({
             : 'Yakin dengan pilihanmu? Ketuk Jawab buat mengunci.'}
         </p>
       )}
+
+      {/* Bilah bawah khusus HP (v2.67): indikator posisi + aksi utama
+          yang sama dengan tombol di aliran halaman (Jawab / lanjut /
+          Lihat hasil), selalu dalam jangkauan jempol tanpa scroll.
+          Drill memang linear (jawaban terkunci per soal, tidak ada
+          lompat nomor), jadi bilah ini tidak membawa palet nomor.
+          Tombol di aliran halaman tetap ada; keduanya memanggil
+          handler yang sama dan sama-sama aman diketuk. */}
+      <MobileQuestionNav
+        currentIndex={index}
+        total={total}
+        subLabel={`${answeredCount} terjawab`}
+        action={
+          revealed ? (
+            isLast ? (
+              <Button size="lg" className="min-h-[48px]" onClick={handleNext}>
+                Lihat hasil
+              </Button>
+            ) : (
+              <Button
+                size="lg"
+                className="min-h-[48px]"
+                onClick={handleNext}
+                aria-label="Soal berikutnya"
+              >
+                Berikutnya
+                <span aria-hidden="true">›</span>
+              </Button>
+            )
+          ) : (
+            <Button
+              size="lg"
+              className="min-h-[48px]"
+              onClick={handleJawab}
+              disabled={pending === undefined}
+            >
+              Jawab
+            </Button>
+          )
+        }
+      />
 
       {/* Kilas +XP saat jawaban benar */}
       <div

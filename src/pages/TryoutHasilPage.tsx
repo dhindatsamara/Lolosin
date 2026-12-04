@@ -47,6 +47,7 @@ import { FirstWinCard } from '../components/FirstWinCard'
 import { PredictionPanel } from '../components/PredictionPanel'
 import { DiscussionThread } from '../components/quiz/DiscussionThread'
 import { ExplanationPanel } from '../components/quiz/ExplanationPanel'
+import { SoalGambar } from '../components/quiz/SoalGambar'
 import { StickyBackButton } from '../components/belajar/StickyBackButton'
 import { CheckIcon } from '../components/icons'
 
@@ -690,6 +691,11 @@ export function TryoutHasilPage() {
                           ? `${q.soal.slice(0, 160)}…`
                           : q.soal}
                       </p>
+                      {q.gambar && (
+                        <div className="mt-2 max-w-sm">
+                          <SoalGambar svg={q.gambar} label="Gambar soal" />
+                        </div>
+                      )}
                       <p className="mt-1.5 text-xs text-ink/60">
                         {q.materi === 'TKP' ? (
                           <>

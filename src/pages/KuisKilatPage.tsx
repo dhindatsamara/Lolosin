@@ -27,12 +27,13 @@ import {
 } from '../lib/store'
 import { getScopedItem, migrateLegacyKey, setScopedItem } from '../lib/storage'
 import { useAuthUser } from '../lib/auth'
-import { MathText } from '../components/MathText'
+import { QuestionText } from '../components/quiz/QuestionText'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { OptionButton } from '../components/quiz/OptionButton'
+import { SoalGambar } from '../components/quiz/SoalGambar'
 import { ConfirmModal } from '../components/quiz/ConfirmModal'
 import {
   ArrowLeftIcon,
@@ -457,9 +458,11 @@ export function KuisKilatPage() {
               Soal {answeredCount + 1}
             </span>
           </div>
-          <p className="text-[15px] leading-relaxed font-medium whitespace-pre-line">
-            <MathText text={question.soal} />
-          </p>
+          <SoalGambar svg={question.gambar} label="Gambar soal" />
+          <QuestionText
+            text={question.soal}
+            className="text-[15px] leading-relaxed font-medium"
+          />
           <div
             className="flex flex-col gap-2"
             role="radiogroup"
@@ -470,6 +473,7 @@ export function KuisKilatPage() {
                 key={opsi}
                 huruf={opsi}
                 teks={question.pilihan[opsi]}
+                gambar={question.gambar_opsi?.[opsi]}
                 onClick={() => handleSelect(opsi)}
               />
             ))}

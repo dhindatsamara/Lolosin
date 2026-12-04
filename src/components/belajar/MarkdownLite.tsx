@@ -19,6 +19,7 @@
 import type { ReactNode } from 'react'
 import { renderMathText } from '../MathText'
 import { resolveGambarSrc } from '../../lib/materiGambar'
+import { SoalGambar } from '../quiz/SoalGambar'
 
 type ListItem = { text: string; sub: string[] }
 
@@ -32,6 +33,7 @@ type Block =
   | { type: 'p'; text: string }
   | { type: 'table'; header: string[]; align: Align[]; rows: string[][] }
   | { type: 'img'; alt: string; src: string }
+  | { type: 'svg'; svg: string }
 
 const INLINE_PATTERN = /(`[^`]+`|\*\*[^*]+?\*\*|\*[^*]+?\*)/g
 const IMAGE_PATTERN = /!\[([^\]]*)\]\(([^)\s]+)\)/g
@@ -189,6 +191,16 @@ function parseBlocks(konten: string): Block[] {
       flushPara()
       flushList()
       blocks.push({ type: 'img', alt: imageLine[1], src: imageLine[2] })
+      i += 1
+      continue
+    }
+    // SVG sebaris (contoh terkerja figural Track F2): baris yang diawali
+    // `<svg` dirender sebagai gambar lewat SoalGambar (sanitasi v2.66),
+    // bukan sebagai teks mentah.
+    if (line.startsWith('<svg')) {
+      flushPara()
+      flushList()
+      blocks.push({ type: 'svg', svg: line })
       i += 1
       continue
     }
@@ -353,6 +365,13 @@ export function MarkdownLite({ konten }: { konten: string }) {
                   </figcaption>
                 )}
               </figure>
+            )
+          }
+          case 'svg': {
+            return (
+              <div key={i} className="my-2">
+                <SoalGambar svg={block.svg} varian="stem" />
+              </div>
             )
           }
           default:

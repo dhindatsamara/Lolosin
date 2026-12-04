@@ -42,6 +42,7 @@ import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { ConfirmModal } from '../components/quiz/ConfirmModal'
+import { SoalGambar } from '../components/quiz/SoalGambar'
 import {
   ArrowLeftIcon,
   BookIcon,
@@ -492,6 +493,7 @@ export function KartuKilatPage() {
             <p className="text-xs font-extrabold tracking-wide text-ink/50 uppercase">
               Pertanyaan
             </p>
+            <SoalGambar svg={question.gambar} label="Gambar soal" />
             <p className="text-lg leading-relaxed font-semibold whitespace-pre-line">
               <MathText text={question.soal} />
             </p>

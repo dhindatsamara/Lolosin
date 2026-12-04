@@ -1,0 +1,59 @@
+{
+  "id": "f3-tiu-tips-jebakan",
+  "judul": "Tips & Jebakan TIU per Topik Kisi",
+  "materi": "TIU",
+  "deskripsi": "Tips cara cepat, jebakan pengecoh, dan pengaturan waktu TIU untuk topik Analisis Data, Penalaran Induktif, dan Penalaran Deduktif.",
+  "sumber": "trackf3 staging, ditulis orisinal 2026-12-04",
+  "halaman": 0,
+  "kata": 739,
+  "subtopik": [
+    "Analisis Data",
+    "Penalaran Induktif",
+    "Penalaran Logis"
+  ],
+  "sections": [
+    {
+      "id": "f3-tiu-tips-jebakan-s01",
+      "subtopik": "Analisis Data",
+      "judul": "Tips & Jebakan: Analisis Data",
+      "konten": "Soal Analisis Data sering terasa panjang padahal angka yang dipakai sedikit. Kuncinya adalah membaca struktur data dengan cepat dan hanya menghitung yang diminta.\n\n## Cara Cepat\n\nBaca judul dan satuan lebih dulu, sekitar lima detik, sebelum melihat angka. Tandai baris dan kolom yang relevan dengan pertanyaan. Jika pilihan jawaban berjauhan, pakai pembulatan: bulatkan angka ke puluhan atau ratusan terdekat lalu hitung kasar. Untuk persen bagian, cari total dulu bila belum tertulis. Untuk perubahan persen, selalu bagi selisih dengan nilai lama. Pada rata-rata tertimbang, kalikan tiap nilai dengan bobotnya. Contoh cepat: nilai 80 dengan bobot 2 dan nilai 90 dengan bobot 3 menghasilkan (160 + 270) / 5 = 86. Hasil ini lebih dekat ke 90 karena bobotnya lebih besar.\n\n## Jebakan Pengecoh\n\nPengecoh paling sering adalah satuan ribuan dan jutaan yang tertulis kecil di keterangan. Skala grafik yang tidak mulai dari nol juga menipu mata. Pilihan jawaban sering memuat hasil hitung dengan penyebut yang salah, contoh memakai nilai baru untuk perubahan persen. Ada juga pilihan yang benar angkanya tetapi salah satuan. Pada kecukupan data, pengecohnya adalah rasa penasaran untuk menggabung dua pernyataan padahal satu saja sudah cukup.\n\n## Atur Waktu\n\nTarget waktu untuk soal data pendek adalah 40 sampai 55 detik per soal. Soal dengan tabel besar beri batas 70 detik. Patokan umum SKD adalah 110 soal dalam 100 menit, jadi rata-rata kurang dari 55 detik per soal. Jika dalam 20 detik kamu belum tahu angka mana yang dipakai, lewati dulu dan tandai. Kembali lagi setelah soal yang lebih pasti selesai dikerjakan.",
+      "kata": 252,
+      "poin_inti": [
+        "Baca judul dan satuan sebelum menghitung angka apa pun.",
+        "Pakai pembulatan bila pilihan jawaban berjauhan.",
+        "Perubahan persen selalu dibagi nilai lama.",
+        "Lewati soal bila angka yang relevan belum ketemu dalam 20 detik.",
+        "Target soal data pendek adalah 40 sampai 55 detik."
+      ]
+    },
+    {
+      "id": "f3-tiu-tips-jebakan-s02",
+      "subtopik": "Penalaran Induktif",
+      "judul": "Tips & Jebakan: Penalaran Induktif",
+      "konten": "Soal Penalaran Induktif bisa dikerjakan cepat jika huruf langsung diubah menjadi angka. Jangan menebak pola dari bentuk huruf saja.\n\n## Cara Cepat\n\nTulis posisi alfabet kecil di atas huruf: A = 1 sampai Z = 26. Hafalkan patokan tengah: E = 5, J = 10, M = 13, O = 15, T = 20, Z = 26. Dengan patokan ini, posisi huruf lain bisa dihitung maju atau mundur sedikit. Hitung selisih antarposisi dan cari pola tetap, bertambah, atau berulang. Jika selisih terlihat acak, pisahkan huruf pada posisi ganjil dan genap menjadi dua deret. Untuk pola kelompok, hitung jumlah huruf tiap kelompok dan perhatikan huruf mana yang berubah. Cara ini lebih cepat daripada membaca huruf berulang kali tanpa catatan.\n\n## Jebakan Pengecoh\n\nHuruf yang mirip bentuk sering jadi pengecoh, seperti I dengan L dan O dengan Q. Pengecoh lain adalah pola yang cocok untuk dua suku pertama tetapi rusak di suku berikutnya. Ada juga deret yang terlihat seperti lompatan tetap padahal sebenarnya dua deret bergantian. Pilihan jawaban sering memuat huruf hasil lompatan yang kurang atau lebih satu langkah. Selalu uji pola ke semua suku yang diberikan, bukan dua suku saja.\n\n## Atur Waktu\n\nTarget waktu soal deret huruf adalah 30 sampai 45 detik per soal. Patokan umum SKD adalah 110 soal dalam 100 menit, jadi soal induktif yang ringan harus selesai di bawah rata-rata. Jika dalam 30 detik pola belum ketemu setelah memisah dua deret, lewati dulu. Soal ini tidak butuh hitungan panjang, jadi jangan habiskan lebih dari 60 detik untuk satu deret.",
+      "kata": 252,
+      "poin_inti": [
+        "Ubah huruf menjadi posisi alfabet sejak awal.",
+        "Hafalkan patokan E = 5, J = 10, M = 13, O = 15, T = 20.",
+        "Pisahkan deret ganjil dan genap bila pola terlihat acak.",
+        "Uji pola ke semua suku, bukan dua suku saja.",
+        "Target soal deret huruf adalah 30 sampai 45 detik."
+      ]
+    },
+    {
+      "id": "f3-tiu-tips-jebakan-s03",
+      "subtopik": "Penalaran Logis",
+      "judul": "Tips & Jebakan: Penalaran Deduktif",
+      "konten": "Soal Penalaran Deduktif menuntut ketelitian membaca kata kunci logika. Kecepatan datang dari kebiasaan menandai kata penentu dan menggambar bantuan kecil.\n\n## Cara Cepat\n\nLingkari kata semua, sebagian, tidak ada, hanya, jika, dan maka pada soal. Untuk soal kategori, gambar lingkaran himpunan dalam waktu singkat: di dalam, beririsan, atau terpisah. Untuk soal urutan dan penempatan, buat tabel kecil berisi nama dan posisi, isi yang pasti, lalu coret yang mustahil. Ingat negasi penting: negasi semua adalah ada yang tidak, negasi ada adalah tidak ada. Bedakan syarat perlu dan cukup dengan kalimat uji: perlu berarti wajib ada, cukup berarti sudah menjamin. Terapkan urutan ini agar kesimpulan yang diambil selalu pasti.\n\n## Jebakan Pengecoh\n\nPengecoh utama adalah kesimpulan yang mungkin benar tetapi tidak pasti. Pilihan sering membalik arah hubungan, dari semua A adalah B menjadi semua B adalah A. Ada juga pengecoh sebagian yang dibaca sebagai semua. Pada syarat, pengecoh menukar perlu dan cukup. Pada soal analitis, pengecoh memakai susunan yang cocok sebagian tetapi melanggar satu syarat kecil. Uji tiap pilihan ke semua pernyataan, jangan berhenti pada kecocokan pertama.\n\n## Atur Waktu\n\nTarget waktu soal silogisme pendek adalah 35 sampai 50 detik per soal. Soal analitis dengan tabel beri batas 80 detik. Patokan umum SKD adalah 110 soal dalam 100 menit, jadi soal logika panjang harus dibatasi ketat. Jika tabel penempatan belum terbentuk dalam 40 detik, lewati dulu dan kerjakan soal lain. Kembali dengan sisa waktu bila masih ada.",
+      "kata": 235,
+      "poin_inti": [
+        "Tandai kata semua, sebagian, tidak ada, hanya, jika, dan maka.",
+        "Gambar himpunan atau tabel kecil untuk soal kategori dan penempatan.",
+        "Ambil kesimpulan yang pasti, bukan yang mungkin.",
+        "Bedakan syarat perlu dan syarat cukup.",
+        "Target soal silogisme pendek adalah 35 sampai 50 detik."
+      ]
+    }
+  ],
+  "catatan_kualitas": "Staging Track F3: cheat sheet per topik kanonik kisi 674/2026, belum terintegrasi."
+}

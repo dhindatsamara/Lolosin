@@ -1,10 +1,11 @@
 import type { Materi, Opsi, Question } from '../../lib/questions'
 import { visibleOptions } from '../../lib/quiz'
-import { MathText } from '../MathText'
 import { Badge } from '../ui/Badge'
+import { QuestionText } from './QuestionText'
 import { DiscussionThread } from './DiscussionThread'
 import { ExplanationPanel } from './ExplanationPanel'
 import { OptionButton, type OptionState } from './OptionButton'
+import { SoalGambar } from './SoalGambar'
 
 const MATERI_TONE = { TWK: 'twk', TIU: 'tiu', TKP: 'tkp' } as const
 
@@ -85,9 +86,12 @@ export function QuestionCard({
         )}
       </div>
 
-      <p className="text-[15px] leading-relaxed font-medium whitespace-pre-line">
-        <MathText text={question.soal} />
-      </p>
+      <SoalGambar svg={question.gambar} label="Gambar soal" />
+
+      <QuestionText
+        text={question.soal}
+        className="text-[15px] leading-relaxed font-medium"
+      />
 
       {isTkp && (
         <p className="rounded-xl border border-tkp/30 bg-tkp-soft px-3 py-2 text-xs leading-relaxed font-semibold text-tkp">
@@ -102,6 +106,7 @@ export function QuestionCard({
             key={opsi}
             huruf={opsi}
             teks={question.pilihan[opsi]}
+            gambar={question.gambar_opsi?.[opsi]}
             state={stateFor(opsi)}
             badge={badgeFor(opsi)}
             disabled={revealed}

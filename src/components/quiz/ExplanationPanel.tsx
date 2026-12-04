@@ -1,9 +1,10 @@
 import type { Opsi, Question } from '../../lib/questions'
-import { MathText } from '../MathText'
+import { QuestionText } from './QuestionText'
 import { scoreQuestion, visibleOptions } from '../../lib/quiz'
 import { questionReportHref } from '../../lib/site'
 import { cx } from '../../lib/utils'
 import { CheckIcon } from '../icons'
+import { SoalGambar } from './SoalGambar'
 
 export interface ExplanationPanelProps {
   question: Question
@@ -87,6 +88,13 @@ export function ExplanationPanel({ question, selected }: ExplanationPanelProps) 
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ink/5 text-xs font-bold">
                   {opsi}
                 </span>
+                {question.gambar_opsi?.[opsi] && (
+                  <SoalGambar
+                    svg={question.gambar_opsi[opsi]}
+                    varian="mini"
+                    label={question.pilihan[opsi]}
+                  />
+                )}
                 <span className="min-w-0 flex-1 leading-relaxed font-medium break-words">
                   {question.pilihan[opsi]}
                 </span>
@@ -122,9 +130,10 @@ export function ExplanationPanel({ question, selected }: ExplanationPanelProps) 
           Pembahasan
         </p>
         {pembahasan ? (
-          <p className="text-sm leading-relaxed whitespace-pre-line break-words text-ink/80">
-            <MathText text={pembahasan} />
-          </p>
+          <QuestionText
+            text={pembahasan}
+            className="text-sm leading-relaxed break-words text-ink/80"
+          />
         ) : (
           <p className="text-sm leading-relaxed text-ink/60">
             Pembahasan buat soal ini belum ada.

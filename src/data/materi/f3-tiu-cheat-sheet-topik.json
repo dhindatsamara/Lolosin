@@ -1,0 +1,104 @@
+{
+  "id": "f3-tiu-cheat-sheet-topik",
+  "judul": "Cheat Sheet TIU per Topik Kisi",
+  "materi": "TIU",
+  "deskripsi": "Ringkasan rumus, urutan mengerjakan, jebakan, dan contoh mini TIU untuk enam topik kisi. Dibaca cepat sebelum latihan dan pengulangan terakhir.",
+  "sumber": "trackf3 staging, ditulis orisinal 2026-12-04",
+  "halaman": 0,
+  "kata": 1927,
+  "subtopik": [
+    "Kemampuan Numerik",
+    "Analisis Data",
+    "Penalaran Induktif",
+    "Penalaran Logis",
+    "Kemampuan Verbal",
+    "Figural & Matriks"
+  ],
+  "sections": [
+    {
+      "id": "f3-tiu-cheat-sheet-topik-s01",
+      "subtopik": "Kemampuan Numerik",
+      "judul": "Cheat Sheet: Kemampuan Numerik",
+      "konten": "Kemampuan Numerik menguji kecepatan berhitung dan logika angka dasar. Bagian ini paling bisa dilatih karena polanya berulang dan rumusnya tetap.\n\n## Rumus dan Aturan Kunci\n\n| Rumus | Keterangan |\n|---|---|\n| Urutan operasi | Kerjakan kurung dulu, lalu pangkat, lalu kali dan bagi, terakhir tambah dan kurang |\n| Persen kilat | 50% = 1/2, 25% = 1/4, 20% = 1/5, 12,5% = 1/8, 10% = 1/10 |\n| Diskon | Hitung persen yang dibayar, bukan persen potongannya saja |\n| Perubahan persen | Selisih dibagi nilai awal, lalu kali 100% |\n| Jarak | Jarak = kecepatan x waktu |\n| Rata-rata gabungan | Total nilai semua kelompok dibagi total orang |\n\nPangkat dua penting: 12 x 12 = 144, 15 x 15 = 225, 20 x 20 = 400, 25 x 25 = 625. Akar penting: akar 144 = 12, akar 225 = 15, akar 625 = 25. Deret angka bisa berpola beda tetap, rasio tetap, dua larik bergantian, atau campur operasi seperti kali lalu tambah. Perbandingan senilai berarti dua nilai naik bersama. Perbandingan berbalik nilai berarti satu naik dan satu turun, contoh pekerja dan hari: 6 pekerja selesai dalam 10 hari, maka 10 pekerja selesai dalam 6 x 10 / 10 = 6 hari. Contoh rata-rata gabungan: 10 siswa rata-rata 70 dan 20 siswa rata-rata 85 menghasilkan (700 + 1700) / 30 = 80.\n\n## Urutan Mengerjakan\n\n1. Baca soal dan tentukan jenisnya: persen, deret, perbandingan, atau rata-rata.\n2. Tulis rumus singkat dan angka yang diketahui.\n3. Sederhanakan dulu: coret nol, ubah persen jadi pecahan, bagi angka besar.\n4. Hitung dengan estimasi untuk cek kewajaran hasil.\n5. Cocokkan hasil dengan pilihan yang paling dekat dan masuk akal.\n\n## Jebakan\n\n- Lupa urutan operasi sehingga tambah dikerjakan sebelum kali.\n- Memakai nilai akhir sebagai penyebut pada perubahan persen, padahal harus nilai awal.\n- Pada diskon bertingkat, menjumlah persen diskon begitu saja.\n- Pada deret dua larik, memaksa satu pola untuk semua suku.\n- Tidak memperhatikan satuan waktu atau jarak yang berbeda.\n\n## Contoh Mini\n\nHarga baju Rp240.000 dengan diskon 25%. Persen yang dibayar adalah 100% - 25% = 75%. Hitung 75% dari 240.000 sama dengan 3/4 x 240.000 = 180.000. Jadi harga yang dibayar adalah Rp180.000. Cara cek cepat: 25% dari 240.000 adalah 60.000, lalu 240.000 - 60.000 = 180.000, hasilnya sama.",
+      "kata": 385,
+      "poin_inti": [
+        "Ubah persen jadi pecahan kilat agar hitungan lebih cepat.",
+        "Pada diskon, hitung persen yang dibayar, bukan potongannya saja.",
+        "Perubahan persen selalu memakai nilai awal sebagai penyebut.",
+        "Cek deret dengan memisahkan pola beda, rasio, dan dua larik.",
+        "Estimasi dan coret nol membantu mengecek kewajaran hasil."
+      ]
+    },
+    {
+      "id": "f3-tiu-cheat-sheet-topik-s02",
+      "subtopik": "Analisis Data",
+      "judul": "Cheat Sheet: Analisis Data",
+      "konten": "Analisis Data menguji cara membaca tabel dan grafik lalu menarik kesimpulan yang tepat. Ini ringkasan cepat, bukan pengajaran dasar membaca tabel dan grafik.\n\n## Rumus dan Aturan Kunci\n\n| Rumus | Keterangan |\n|---|---|\n| Persen bagian | Nilai bagian dibagi total, lalu kali 100% |\n| Perubahan persen | Nilai baru kurang nilai lama, dibagi nilai lama, kali 100% |\n| Rata-rata tertimbang | Jumlah nilai kali bobot, dibagi jumlah bobot |\n| Kecukupan data | Uji pernyataan 1 sendiri, pernyataan 2 sendiri, baru gabungan |\n\nSebelum menghitung, periksa judul tabel atau grafik, sumbu, satuan, dan keterangan di bawahnya. Satuan bisa ribuan, jutaan, persen, atau indeks. Angka pada grafik tidak selalu mulai dari nol, jadi skala harus dibaca hati-hati. Untuk soal kecukupan data, jangan langsung menggabung dua pernyataan. Uji satu per satu dulu. Jika satu pernyataan saja sudah cukup, gabungan tidak perlu dihitung.\n\n## Urutan Mengerjakan\n\n1. Baca judul, satuan, dan keterangan sumber data.\n2. Baca pertanyaan: yang diminta nilai, persen, selisih, atau kesimpulan.\n3. Ambil hanya angka yang relevan, abaikan kolom yang tidak dipakai.\n4. Hitung dengan pembulatan wajar bila pilihan berjauhan.\n5. Cek apakah jawaban sesuai satuan yang diminta.\n\n## Jebakan\n\n- Skala grafik yang tidak mulai dari nol membuat kenaikan terlihat besar.\n- Satuan ribuan atau jutaan terlewat sehingga jawaban meleset jauh.\n- Tertukar antara poin persen dan persen perubahan.\n- Mengambil data tahun atau kategori yang salah baris.\n- Pada kecukupan data, merasa dua pernyataan pasti perlu digabung.\n\n## Contoh Mini\n\nTotal penjualan satu toko dalam sebulan adalah 200 unit. Produk A terjual 50 unit. Persen bagian produk A adalah 50 / 200 x 100% = 25%. Bulan berikutnya penjualan produk A naik dari 50 menjadi 60 unit. Perubahan persen adalah (60 - 50) / 50 x 100% = 20%. Jadi bagian produk A adalah 25% dan kenaikannya adalah 20%. Dua angka ini berbeda makna dan tidak boleh tertukar.",
+      "kata": 314,
+      "poin_inti": [
+        "Periksa judul, sumbu, satuan, dan keterangan sebelum menghitung.",
+        "Persen bagian memakai total sebagai penyebut.",
+        "Perubahan persen memakai nilai lama sebagai penyebut.",
+        "Uji kecukupan data satu pernyataan dulu, baru gabungan.",
+        "Waspadai skala grafik dan satuan ribuan atau jutaan."
+      ]
+    },
+    {
+      "id": "f3-tiu-cheat-sheet-topik-s03",
+      "subtopik": "Penalaran Induktif",
+      "judul": "Cheat Sheet: Penalaran Induktif",
+      "konten": "Penalaran Induktif menguji kemampuan menemukan pola dari contoh yang diberikan. Pada deret huruf, kunci utamanya adalah mengubah huruf menjadi angka posisi alfabet.\n\n## Rumus dan Aturan Kunci\n\n| Aturan | Keterangan |\n|---|---|\n| Posisi alfabet | A = 1, B = 2, C = 3, sampai Z = 26 |\n| Lompatan tetap | Selisih posisi antarhuruf selalu sama |\n| Dua deret bergantian | Huruf ganjil dan genap membentuk pola masing-masing |\n| Pola kelompok | Huruf disusun dalam kelompok dengan aturan di dalam dan antar kelompok |\n\nSelain lompatan tetap, pola bisa berupa lompatan bertambah, lompatan berkurang, atau pola berulang tiap tiga huruf. Huruf juga bisa diubah dari angka, contoh 1 = A, 2 = B, 3 = C. Perhatikan huruf yang bentuknya mirip seperti I dan L, O dan Q, atau U dan V. Pada pola kelompok, cek jumlah huruf tiap kelompok dan posisi huruf yang berubah.\n\n## Urutan Mengerjakan\n\n1. Tulis posisi alfabet di bawah tiap huruf.\n2. Hitung selisih antarposisi secara berurutan.\n3. Cek apakah selisih tetap, bertambah teratur, atau berulang.\n4. Jika tidak ketemu, pisahkan huruf ganjil dan genap.\n5. Terapkan pola pada suku berikutnya dan cek kewajarannya.\n\n## Jebakan\n\n- Salah menghitung posisi huruf di tengah alfabet seperti M = 13 atau T = 20.\n- Memaksa pola tambah padahal polanya bergantian dua deret.\n- Tertukar huruf mirip bentuk saat membaca cepat.\n- Lupa bahwa setelah Z posisi kembali ke A pada pola melingkar.\n- Berhenti pada pola pertama padahal ada pola yang lebih konsisten.\n\n## Contoh Mini\n\nDeret huruf: C, F, I, L, dan seterusnya. Ubah ke posisi: C = 3, F = 6, I = 9, L = 12. Selisih tiap langkah adalah 3. Jadi suku berikutnya adalah 12 + 3 = 15. Posisi 15 adalah huruf O. Pola ini konsisten untuk semua suku, jadi jawabannya mengikuti lompatan tambah 3.",
+      "kata": 310,
+      "poin_inti": [
+        "Ubah huruf menjadi posisi alfabet untuk melihat pola angka.",
+        "Hitung selisih antarposisi secara berurutan.",
+        "Pisahkan deret ganjil dan genap bila satu pola tidak ketemu.",
+        "Waspadai huruf yang bentuknya mirip saat membaca cepat.",
+        "Ingat posisi A sama dengan 1 dan Z sama dengan 26."
+      ]
+    },
+    {
+      "id": "f3-tiu-cheat-sheet-topik-s04",
+      "subtopik": "Penalaran Logis",
+      "judul": "Cheat Sheet: Penalaran Deduktif",
+      "konten": "Penalaran Deduktif menarik kesimpulan yang pasti benar dari pernyataan yang diberikan. Di sini yang diuji bukan pengetahuan umum, tetapi ketepatan mengikuti aturan logika.\n\n## Rumus dan Aturan Kunci\n\n| Aturan | Keterangan |\n|---|---|\n| Semua A adalah B | Setiap anggota A pasti anggota B |\n| Sebagian A adalah B | Ada anggota A yang anggota B, tidak harus semua |\n| Tidak ada A yang B | A dan B terpisah total |\n| Negasi semua | Negasi dari semua adalah ada yang tidak |\n| Syarat perlu | Tanpa syarat ini, kesimpulan tidak bisa terjadi |\n| Syarat cukup | Jika syarat ini ada, kesimpulan pasti terjadi |\n\nGambar himpunan membantu soal kategori: lingkaran di dalam lingkaran berarti semua, lingkaran beririsan berarti sebagian, lingkaran terpisah berarti tidak ada. Untuk penalaran analitis seperti urutan dan penempatan, buat tabel kecil. Isi yang pasti dulu, lalu coret posisi yang mustahil satu per satu.\n\n## Urutan Mengerjakan\n\n1. Tandai kata kunci: semua, sebagian, tidak ada, hanya, jika, maka.\n2. Gambar himpunan atau buat tabel bila soalnya kategori atau penempatan.\n3. Tulis kesimpulan yang pasti, bukan yang mungkin.\n4. Cek negasi dan arah syarat: perlu atau cukup.\n5. Uji tiap pilihan dengan pernyataan, buang yang bertentangan.\n\n## Jebakan\n\n- Menganggap sebagian berarti semua.\n- Membalik arah: dari semua A adalah B lalu menyimpulkan semua B adalah A.\n- Salah negasi: negasi semua bukan tidak ada, tetapi ada yang tidak.\n- Tertukar syarat perlu dan syarat cukup.\n- Memakai pengetahuan umum yang tidak tertulis di soal.\n\n## Contoh Mini\n\nPernyataan: Semua peserta lolos tahap 1 mendapat sertifikat. Sebagian peserta adalah mahasiswa. Kesimpulan yang pasti: ada mahasiswa yang mendapat sertifikat hanya jika mahasiswa itu termasuk peserta yang lolos. Dari dua pernyataan awal saja, kita tidak bisa memastikan mahasiswa tersebut lolos tahap 1. Jadi kesimpulan pasti belum bisa ditarik. Contoh ini menunjukkan beda antara mungkin dan pasti.",
+      "kata": 313,
+      "poin_inti": [
+        "Gambar himpunan membantu membedakan semua, sebagian, dan tidak ada.",
+        "Negasi dari semua adalah ada yang tidak.",
+        "Bedakan syarat perlu dan syarat cukup dengan teliti.",
+        "Buat tabel penempatan dan coret posisi yang mustahil.",
+        "Ambil kesimpulan yang pasti, bukan yang sekadar mungkin."
+      ]
+    },
+    {
+      "id": "f3-tiu-cheat-sheet-topik-s05",
+      "subtopik": "Kemampuan Verbal",
+      "judul": "Cheat Sheet: Kemampuan Verbal",
+      "konten": "Kemampuan Verbal menguji hubungan kata, makna kata, dan ketepatan memahami konteks kalimat. Kuncinya bukan hafalan semata, tetapi cara menentukan hubungan dan makna dengan sistematis.\n\n## Rumus dan Aturan Kunci\n\n| Jenis Hubungan | Keterangan |\n|---|---|\n| Fungsi | Benda dengan kegunaannya |\n| Bagian dan keseluruhan | Satu kata adalah bagian dari kata lain |\n| Sebab dan akibat | Kata pertama menyebabkan kata kedua |\n| Tingkatan | Kata disusun dari rendah ke tinggi atau sebaliknya |\n| Lawan kata | Dua kata berlawanan makna |\n\nPada analogi, tentukan jenis hubungan dulu, baru cocokkan urutan kata. Urutan tidak boleh dibalik: jika kata pertama adalah alat dan kata kedua adalah fungsi, pilihan juga harus alat lalu fungsi. Pada sinonim dan antonim, perhatikan konteks kalimat dan asal kata serapan. Satu kata bisa punya beberapa makna, jadi makna yang dipakai adalah yang sesuai kalimat.\n\n## Urutan Mengerjakan\n\n1. Baca pasangan kata atau kalimat dengan teliti.\n2. Ucapkan hubungan kata pertama dalam satu kalimat pendek.\n3. Tentukan jenis hubungannya: fungsi, bagian, sebab, tingkatan, atau lawan.\n4. Terapkan hubungan yang sama pada pilihan, dengan urutan yang sama.\n5. Untuk sinonim dan antonim, cek konteks sebelum memilih makna.\n\n## Jebakan\n\n- Memilih pasangan yang topiknya mirip padahal hubungannya beda.\n- Urutan kata terbalik dari pasangan soal.\n- Kata mirip bunyi tetapi beda makna, contoh efektif dan efisien.\n- Makna kata serapan yang bergeser dari makna asalnya.\n- Antonim dipilih dari kata yang hanya berbeda topik, bukan berlawanan.\n\n## Contoh Mini\n\nPasangan soal: Pisau : Memotong. Hubungannya adalah alat dan fungsi. Pisau adalah alat, memotong adalah fungsinya. Pasangan yang setara harus alat lalu fungsi juga, contoh Pena : Menulis. Pena adalah alat dan menulis adalah fungsinya. Jika urutannya dibalik menjadi Menulis : Pena, hubungannya tidak lagi setara. Jadi langkah pertama selalu menentukan hubungan dan urutannya.",
+      "kata": 300,
+      "poin_inti": [
+        "Tentukan jenis hubungan kata dulu sebelum memilih pasangan.",
+        "Jaga urutan kata agar tidak terbalik dari soal.",
+        "Cek konteks kalimat untuk sinonim dan antonim.",
+        "Waspadai kata mirip bunyi tetapi berbeda makna.",
+        "Kenali hubungan fungsi, bagian, sebab, tingkatan, dan lawan."
+      ]
+    },
+    {
+      "id": "f3-tiu-cheat-sheet-topik-s06",
+      "subtopik": "Figural & Matriks",
+      "judul": "Cheat Sheet: Figural & Matriks",
+      "konten": "Figural dan Matriks menguji kemampuan melihat pola perubahan gambar secara cepat. Bagian ini ringkasan keluarga pola, bukan pengajaran dari awal.\n\n## Rumus dan Aturan Kunci\n\n| Keluarga Pola | Yang Diperiksa |\n|---|---|\n| Rotasi | Arah dan besar putaran elemen |\n| Pencerminan | Gambar dibalik kiri kanan atau atas bawah |\n| Jumlah elemen | Elemen bertambah atau berkurang teratur |\n| Hitam putih | Elemen berubah warna atau berganti posisi warna |\n| Posisi bergerak | Elemen berpindah tempat dengan langkah tetap |\n| Irisan dan gabungan | Bentuk baru dari tumpang tindih dua bentuk |\n\nPada matriks 3 x 3, pola bisa berjalan mendatar per baris atau menurun per kolom. Cek keduanya. Kadang baris ketiga adalah hasil operasi dua baris sebelumnya, contoh gabungan, irisan, atau pengurangan bentuk.\n\n## Urutan Mengerjakan\n\n1. Hitung jumlah elemen pada tiap gambar.\n2. Cek arah putar: searah jarum jam atau berlawanan, dan berapa langkah.\n3. Cek warna: elemen hitam, putih, atau bergantian.\n4. Cek posisi: elemen bergerak ke sudut, sisi, atau tengah.\n5. Terapkan pola yang konsisten ke gambar yang ditanya.\n\n## Jebakan\n\n- Fokus pada satu elemen padahal ada dua elemen yang bergerak bersama.\n- Tertukar rotasi dan pencerminan.\n- Jumlah elemen berubah tidak teratur karena ada elemen yang tertutup tumpang tindih.\n- Pola kolom dipakai padahal pola yang benar adalah pola baris.\n- Warna hitam putih berganti tiap dua langkah, bukan tiap langkah.\n\n## Contoh Mini\n\nSatu deret gambar berisi kotak dengan titik hitam di sudut. Gambar 1 titik di kiri atas, gambar 2 di kanan atas, gambar 3 di kanan bawah, gambar 4 di kiri bawah. Titik bergerak searah jarum jam satu sudut tiap langkah. Maka gambar 5 titik kembali di kiri atas. Jumlah elemen tetap satu, yang berubah hanya posisi. Pola posisi seperti ini cepat ketemu jika arah gerak dicek lebih dulu.",
+      "kata": 305,
+      "poin_inti": [
+        "Cek pola dengan urutan hitung elemen, arah putar, warna, lalu posisi.",
+        "Bedakan rotasi dan pencerminan dengan teliti.",
+        "Pada matriks, cek pola baris dan pola kolom.",
+        "Perhatikan operasi irisan dan gabungan antar bentuk.",
+        "Amati semua elemen yang bergerak, bukan satu saja."
+      ]
+    }
+  ],
+  "catatan_kualitas": "Staging Track F3: cheat sheet per topik kanonik kisi 674/2026, belum terintegrasi."
+}

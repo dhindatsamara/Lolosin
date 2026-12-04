@@ -53,6 +53,8 @@ import { Card } from '../components/ui/Card'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { ConfirmModal } from '../components/quiz/ConfirmModal'
 import { OptionButton } from '../components/quiz/OptionButton'
+import { QuestionText } from '../components/quiz/QuestionText'
+import { SoalGambar } from '../components/quiz/SoalGambar'
 import {
   ArrowLeftIcon,
   CheckIcon,
@@ -1477,9 +1479,11 @@ export function BattlePage() {
                 Soal {index + 1} dari {total}
               </span>
             </div>
-            <p className="text-[15px] leading-relaxed font-medium whitespace-pre-line">
-              {question.soal}
-            </p>
+            <SoalGambar svg={question.gambar} label="Gambar soal" />
+            <QuestionText
+              text={question.soal}
+              className="text-[15px] leading-relaxed font-medium"
+            />
             <div
               className="flex flex-col gap-2"
               role="radiogroup"
@@ -1490,6 +1494,7 @@ export function BattlePage() {
                   key={opsi}
                   huruf={opsi}
                   teks={question.pilihan[opsi]}
+                  gambar={question.gambar_opsi?.[opsi]}
                   state={selected === opsi ? 'selected' : 'default'}
                   onClick={() => setSelected(opsi)}
                 />
