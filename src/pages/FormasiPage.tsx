@@ -28,6 +28,15 @@ import {
   type Formasi,
 } from '../data/formasi'
 import { JALUR_PROVINSI, PETA_VIEW_BOX } from '../data/peta-provinsi'
+import {
+  META_PELAMAR,
+  PELAMAR_TERURUT_LONGGAR,
+  TONE_TINGKAT,
+  formatAngka,
+  formatRasioDua,
+  pelamarInstansi,
+  type PelamarInstansi,
+} from '../data/pelamar'
 
 const SEMUA = 'semua'
 
@@ -405,6 +414,7 @@ function KartuFormasi({
   bandingPenuh,
   onToggleBanding,
   onBukaDetail,
+  pelamar,
 }: {
   formasi: Formasi
   infoGrup?: InfoGrupFormasi
@@ -414,6 +424,10 @@ function KartuFormasi({
   onToggleBanding: (f: Formasi) => void
   /** v2.26: detail lengkap formasi dibuka sebagai modal pop-up. */
   onBukaDetail: (f: Formasi) => void
+  /** Persaingan instansi pemilik formasi ini (v2.69): angka per
+   * instansi dari rilis BKN, bukan per jabatan. Diisi pemanggil
+   * hanya saat data resmi termuat; null menyembunyikan strip. */
+  pelamar: PelamarInstansi | null
 }) {
   const kunciJalur = kunciJenisFormasi(formasi.jenisFormasi)
   return (
@@ -485,6 +499,19 @@ function KartuFormasi({
             </span>
           </span>
         </span>
+        {pelamar && (
+          <span className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-dashed border-line pt-2.5 text-xs">
+            <span className="font-semibold text-ink/50">
+              Persaingan instansi ini
+            </span>
+            <span className="font-bold">
+              {formatRasioDua(pelamar.rasioPelamar)} pelamar per kursi
+            </span>
+            <Badge tone={TONE_TINGKAT[pelamar.tingkat]}>
+              {pelamar.tingkat}
+            </Badge>
+          </span>
+        )}
         <span className="mt-auto flex flex-wrap gap-2 border-t border-dashed border-line pt-2.5">
           <button
             type="button"
@@ -621,12 +648,15 @@ function ModalDetailFormasi({
   bandingPenuh,
   onToggleBanding,
   onTutup,
+  pelamar: pelamarModal,
 }: {
   formasi: Formasi
   terpilihBanding: boolean
   bandingPenuh: boolean
   onToggleBanding: (f: Formasi) => void
   onTutup: () => void
+  /** Sama seperti prop pelamar KartuFormasi (v2.69). */
+  pelamar: PelamarInstansi | null
 }) {
   const info = infoFormasi(formasi)
   const karir = infoKarir(formasi)
@@ -726,6 +756,38 @@ function ModalDetailFormasi({
               </div>
             </div>
           </section>
+
+          {/* Persaingan instansi pemilik formasi ini (v2.69): angka
+              per instansi dari rilis BKN, bukan per jabatan. */}
+          {pelamarModal && (
+            <section>
+              <KepalaBagianModal
+                ikon={<UsersIcon width={15} height={15} />}
+                kelasIkon="bg-tkp-soft text-tkp"
+                judul="Persaingan instansi ini"
+              />
+              <div className="mt-2.5 rounded-xl border border-line bg-paper p-4">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-display text-lg leading-snug font-extrabold">
+                    {formatRasioDua(pelamarModal.rasioPelamar)} pelamar
+                    per kursi
+                  </span>
+                  <Badge tone={TONE_TINGKAT[pelamarModal.tingkat]}>
+                    {pelamarModal.tingkat}
+                  </Badge>
+                </span>
+                <span className="mt-1.5 block text-xs leading-relaxed font-semibold text-ink/60">
+                  {formatAngka(pelamarModal.pelamar)} pelamar dan{' '}
+                  {formatAngka(pelamarModal.submit)} yang sudah submit
+                  untuk {formatAngka(pelamarModal.kursi)} kursi di
+                  seluruh {formasi.instansi}. Ini angka per instansi
+                  dari rilis BKN per {META_PELAMAR.rilisLabel}, bukan
+                  per jabatan, dan masih berubah sampai pendaftaran
+                  ditutup 21 Desember 2026.
+                </span>
+              </div>
+            </section>
+          )}
 
           {/* Gaji sebagai panel sorotan hijau muda. */}
           <section>
@@ -1394,6 +1456,167 @@ function cocokkanInstansi(
   )
 }
 
+/* ------------------------------------------------------------------ */
+/* Data pelamar per instansi (v2.69): ringkasan persaingan dari      */
+/* rilis resmi BKN. BKN hanya merilis angka per instansi, bukan per  */
+/* jabatan, jadi bagian ini wajib membawa penjelasan itu di dekat    */
+/* angkanya dan selalu menyebut tanggal rilisnya. Daftar terurut     */
+/* dari paling longgar ke paling ketat; tombol urutan membaliknya.   */
+/* ------------------------------------------------------------------ */
+function BagianDataPelamar() {
+  const [arah, setArah] = useState<'longgar' | 'ketat'>('longgar')
+  const daftar =
+    arah === 'longgar'
+      ? PELAMAR_TERURUT_LONGGAR
+      : [...PELAMAR_TERURUT_LONGGAR].reverse()
+  return (
+    <Card className="p-5" id="formasi-pelamar">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="kicker">data pelamar bkn</p>
+          <h2
+            id="judul-data-pelamar"
+            className="mt-1 font-display text-2xl font-extrabold"
+          >
+            Persaingan per Instansi
+          </h2>
+        </div>
+        <div
+          role="group"
+          aria-label="Urutan persaingan instansi"
+          className="flex items-center gap-1 rounded-xl border border-line bg-white p-1"
+        >
+          {(
+            [
+              { kunci: 'longgar', label: 'Paling longgar' },
+              { kunci: 'ketat', label: 'Paling ketat' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.kunci}
+              type="button"
+              aria-pressed={arah === t.kunci}
+              onClick={() => setArah(t.kunci)}
+              className={
+                arah === t.kunci
+                  ? 'min-h-[48px] rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-extrabold text-white'
+                  : 'min-h-[48px] rounded-lg px-3 py-1.5 text-sm font-extrabold text-ink/60 hover:text-primary-700'
+              }
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Penjelasan kejujuran data (wajib tampil dekat angka):
+          per instansi bukan per jabatan, ada cap tanggal rilis,
+          dan angka masih bergerak sampai pendaftaran ditutup. */}
+      <p className="mt-3 max-w-3xl text-sm leading-relaxed text-ink/70">
+        Angka ini per instansi, bukan per jabatan. BKN merilis jumlah
+        pelamar per instansi, jadi satu instansi bisa terasa longgar
+        secara rata-rata padahal jabatan incaranmu tetap ramai, atau
+        sebaliknya. Pelamar artinya sudah memilih formasi di SSCASN,
+        sedangkan submit artinya sudah menuntaskan pendaftaran.
+        Sumber: rilis resmi BKN per {META_PELAMAR.rilisLabel}. Angka
+        masih berubah terus sampai pendaftaran ditutup 21 Desember
+        2026, jadi cek lagi menjelang kamu submit.
+      </p>
+
+      <dl className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          {
+            label: 'Total pelamar',
+            nilai: formatAngka(META_PELAMAR.totalPelamar),
+          },
+          {
+            label: 'Sudah submit',
+            nilai: formatAngka(META_PELAMAR.totalSubmit),
+          },
+          {
+            label: 'Total kursi',
+            nilai: formatAngka(META_PELAMAR.totalKursi),
+          },
+          {
+            label: 'Rata-rata nasional',
+            nilai: `${formatRasioDua(META_PELAMAR.rasioRataRata)} pelamar per kursi`,
+          },
+        ].map((s) => (
+          <div
+            key={s.label}
+            className="rounded-2xl border border-line bg-paper px-4 py-3"
+          >
+            <dt className="text-[11px] font-semibold tracking-wide text-ink/50 uppercase">
+              {s.label}
+            </dt>
+            <dd className="mt-0.5 font-display text-base font-extrabold">
+              {s.nilai}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {daftar.map((p) => (
+          <li
+            key={p.nama}
+            className="flex flex-col rounded-2xl border border-line bg-white p-4"
+          >
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 flex-1 font-display text-base leading-snug font-extrabold">
+                {p.nama}
+              </span>
+              <Badge tone={TONE_TINGKAT[p.tingkat]}>{p.tingkat}</Badge>
+            </span>
+            <span className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5 border-t border-dashed border-line pt-3">
+              <span>
+                <span className="block text-[11px] font-semibold text-ink/50">
+                  Pelamar
+                </span>
+                <span className="text-base font-bold">
+                  {formatAngka(p.pelamar)}
+                </span>
+              </span>
+              <span>
+                <span className="block text-[11px] font-semibold text-ink/50">
+                  Sudah submit
+                </span>
+                <span className="text-base font-bold">
+                  {formatAngka(p.submit)}
+                </span>
+              </span>
+              <span>
+                <span className="block text-[11px] font-semibold text-ink/50">
+                  Kursi
+                </span>
+                <span className="text-base font-bold">
+                  {formatAngka(p.kursi)}
+                </span>
+              </span>
+              <span>
+                <span className="block text-[11px] font-semibold text-ink/50">
+                  Pelamar per kursi
+                </span>
+                <span className="text-base font-bold">
+                  {formatRasioDua(p.rasioPelamar)}
+                </span>
+              </span>
+              <span>
+                <span className="block text-[11px] font-semibold text-ink/50">
+                  Submit per kursi
+                </span>
+                <span className="text-base font-bold">
+                  {formatRasioDua(p.rasioSubmit)}
+                </span>
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
 export function FormasiPage() {
   // Data resmi dimuat sebagai chunk terpisah oleh loader di
   // data/formasi.ts; selama berkas resmi kosong (belum terbit),
@@ -1824,6 +2047,11 @@ export function FormasiPage() {
           pindah ke halaman Info CPNS (paket v2.27); kartu
           ramping ini pintu masuknya. */}
       <KartuPintuInfoCpns />
+
+      {/* Data pelamar per instansi (v2.69): hanya tampil saat data
+          formasi resmi yang dimuat, karena angka rilis BKN ini
+          merujuk instansi resmi 2026, bukan data contoh. */}
+      {!isContoh && <BagianDataPelamar />}
 
       {/* Banner beta + data contoh. Sengaja mencolok dan eksplisit:
           pengguna tidak boleh mengira data contoh ini formasi resmi. */}
@@ -2287,6 +2515,7 @@ export function FormasiPage() {
                 bandingPenuh={pilihanBanding.length >= MAKS_BANDING}
                 onToggleBanding={toggleBanding}
                 onBukaDetail={setDetailFormasi}
+                pelamar={isContoh ? null : pelamarInstansi(f.instansi)}
               />
             ))}
           </div>
@@ -2420,6 +2649,9 @@ export function FormasiPage() {
           bandingPenuh={pilihanBanding.length >= MAKS_BANDING}
           onToggleBanding={toggleBanding}
           onTutup={() => setDetailFormasi(null)}
+          pelamar={
+            isContoh ? null : pelamarInstansi(detailFormasi.instansi)
+          }
         />
       )}
     </div>
