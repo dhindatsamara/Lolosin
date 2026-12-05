@@ -58,10 +58,34 @@ export function pageTitleForPath(pathname: string): string {
   return match ? match.title : DEFAULT_PAGE_TITLE
 }
 
-/** Pasang di Layout: perbarui document.title tiap rute berubah. */
+/** Origin produksi; canonical selalu menunjuk ke sini, tanpa pagar. */
+export const SITE_ORIGIN = 'https://lolosin.my.id'
+
+/**
+ * URL canonical untuk sebuah pathname (v2.72, BrowserRouter): tiap
+ * halaman menunjuk dirinya sendiri sebagai canonical, supaya Google
+ * mengindeks URL jalur asli tiap halaman, bukan hanya beranda.
+ */
+export function canonicalForPath(pathname: string): string {
+  return pathname === '/' ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${pathname}`
+}
+
+/** Perbarui <link rel="canonical"> di <head> ke URL halaman ini. */
+function updateCanonical(pathname: string): void {
+  let link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+  if (!link) {
+    link = document.createElement('link')
+    link.rel = 'canonical'
+    document.head.appendChild(link)
+  }
+  link.href = canonicalForPath(pathname)
+}
+
+/** Pasang di Layout: perbarui document.title + canonical tiap rute berubah. */
 export function usePageTitle(): void {
   const { pathname } = useLocation()
   useEffect(() => {
     document.title = pageTitleForPath(pathname)
+    updateCanonical(pathname)
   }, [pathname])
 }

@@ -5,6 +5,36 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- apple-touch-icon (PNG 180x180) menyusul begitu ikon PNG di-upload ke repo -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      // v2.72: Lolosin pindah dari HashRouter ke BrowserRouter. Tautan
+      // lama berpagar yang sudah tersebar (bio medsos, pesan WA,
+      // undangan) bentuknya https://lolosin.my.id/#/formasi — tulis
+      // ulang jadi jalur aslinya SEBELUM app boot, supaya pengunjung
+      // mendarat di halaman yang benar, bukan halaman kosong.
+      // Hanya hash yang diawali "#/" yang disentuh. Fragment auth
+      // Supabase ("#access_token=...", "#error=...") TIDAK pernah
+      // diawali "#/", jadi dibiarkan persis apa adanya untuk dibaca
+      // supabase-js saat inisialisasi (detectSessionInUrl).
+      ;(function () {
+        function isLegacyHash(h) {
+          return h.length > 1 && h.charAt(1) === '/'
+        }
+        if (isLegacyHash(window.location.hash)) {
+          window.history.replaceState(null, '', window.location.hash.slice(1))
+        }
+        // Kasus tepi: pengguna yang SEDANG membuka situs mengeklik
+        // tautan pagar lama — browser tidak memuat ulang dokumen
+        // (navigasi dokumen-sama), jadi boot di atas tidak berjalan.
+        // Alihkan dengan navigasi sungguhan saat hash berubah ke
+        // bentuk pagar lama. Fragment auth tidak berawalan "#/" dan
+        // hash kosong dari supabase-js sesudah login juga lolos saringan.
+        window.addEventListener('hashchange', function () {
+          if (isLegacyHash(window.location.hash)) {
+            window.location.replace(window.location.hash.slice(1))
+          }
+        })
+      })()
+    </script>
     <meta name="theme-color" content="#0E5C43" />
     <meta
       name="description"

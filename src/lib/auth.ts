@@ -17,15 +17,18 @@
  * ensureMyProfile supaya pendaftaran lama tidak rusak.
  *
  * Catatan redirect: semua email auth dan login Google memakai
- * AUTH_REDIRECT_URL di bawah, yaitu domain produksi TANPA rute hash.
- * Supabase mengembalikan sesi lewat fragment URL
- * (`#access_token=...`); bila redirect-nya berisi rute hash
- * (`/#/auth`), hasilnya URL ber-hash ganda yang tidak bisa dibaca
- * client Supabase, sehingga user kembali ke halaman daftar dalam
- * keadaan belum login (bug yang dilaporkan 2026-11-15). Site URL di
- * dashboard harus diatur ke domain produksi yang sama (lihat
- * docs/PANDUAN-GOOGLE-OAUTH.md). Tanpa itu, tautan verifikasi email
- * bisa mengarah ke localhost.
+ * AUTH_REDIRECT_URL di bawah, yaitu domain produksi tanpa rute apa
+ * pun. Supabase mengembalikan sesi lewat fragment URL
+ * (`#access_token=...`, flow implicit supabase-js, detectSessionInUrl
+ * aktif secara bawaan) dan client membacanya saat inisialisasi.
+ * Sejak v2.72 app memakai BrowserRouter, fragment tidak lagi dipakai
+ * router, jadi tidak ada lagi risiko hash ganda seperti era
+ * HashRouter (bug 2026-11-15: redirect berisi `/#/auth` membuat
+ * sesi tidak terbaca). Penjaga tautan lama di index.html hanya
+ * menulis ulang hash berawalan "#/" dan TIDAK menyentuh fragment
+ * auth, jadi alur ini utuh. Site URL di dashboard harus diatur ke
+ * domain produksi yang sama (lihat docs/PANDUAN-GOOGLE-OAUTH.md).
+ * Tanpa itu, tautan verifikasi email bisa mengarah ke localhost.
  */
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
@@ -43,7 +46,7 @@ export interface Profile {
 
 /**
  * URL kembali setelah verifikasi email dan login Google: domain
- * produksi tanpa rute hash (lihat catatan redirect di atas). User
+ * produksi tanpa rute (lihat catatan redirect di atas). User
  * mendarat di beranda dalam keadaan login; user Google baru yang
  * belum punya profil diarahkan App ke /auth untuk melengkapi username.
  */
