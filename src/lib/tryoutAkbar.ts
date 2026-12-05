@@ -55,6 +55,7 @@ import {
 
 /** Tipe baris ranking, dipakai ulang dari leaderboard mingguan. */
 export type { LeaderboardEntry } from './leaderboard'
+import { BETA_END } from './premium'
 import { JAKARTA_TIME_ZONE, shiftDate, todayJakarta } from './store'
 import { isSupabaseConfigured, supabase } from './supabase'
 
@@ -425,14 +426,17 @@ export async function fetchMyAkbarRank(
 /* ------------------------------------------------------------------ */
 
 /**
- * Jumlah partisipasi Tryout Akbar user ini: jumlah hasil mode 'full'
- * miliknya. Sejak v2.11 semua hasil mode 'full' adalah hasil Akbar,
- * jadi hitungan ini sama dengan jumlah keikutsertaan event. Dipakai
- * gate gratis 2x (FREE_AKBAR_LIMIT). Aman saat Supabase belum
- * terkonfigurasi: mengembalikan 0. Bila hitungan gagal dibaca
+ * Jumlah partisipasi Tryout Akbar user ini yang MENGURANGI jatah
+ * gratis: jumlah hasil mode 'full' miliknya yang selesai pada atau
+ * sesudah akhir beta (BETA_END). Sejak v2.11 semua hasil mode 'full'
+ * adalah hasil Akbar. Percobaan selama beta tidak dihitung
+ * (v2.70, putusan Dhinda 4 Des 2026: kuota gratis 2x seumur hidup
+ * mulai berjalan pasca-beta), dengan filter yang sama persis
+ * seperti gerbang server di migrasi 031 (validate_tryout_result).
+ * Dipakai gate gratis 2x (FREE_AKBAR_LIMIT). Aman saat Supabase
+ * belum terkonfigurasi: mengembalikan 0. Bila hitungan gagal dibaca
  * (error jaringan / count null), mengembalikan 0: fail-open, jangan
- * kunci user karena kegagalan baca. Penegakan ini client-side saja;
- * penegakan server-side adalah hardening lanjutan.
+ * kunci user karena kegagalan baca.
  */
 export async function fetchMyAkbarCount(userId: string): Promise<number> {
   if (!userId) return 0
@@ -443,6 +447,7 @@ export async function fetchMyAkbarCount(userId: string): Promise<number> {
       .select('*', { count: 'exact', head: true })
       .eq('user_id', userId)
       .eq('mode', 'full')
+      .gte('finished_at', BETA_END.toISOString())
     if (error || count === null) return 0
     return count
   } catch {

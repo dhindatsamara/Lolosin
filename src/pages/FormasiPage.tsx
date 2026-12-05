@@ -1460,15 +1460,21 @@ function cocokkanInstansi(
 /* Data pelamar per instansi (v2.69): ringkasan persaingan dari      */
 /* rilis resmi BKN. BKN hanya merilis angka per instansi, bukan per  */
 /* jabatan, jadi bagian ini wajib membawa penjelasan itu di dekat    */
-/* angkanya dan selalu menyebut tanggal rilisnya. Daftar terurut     */
-/* dari paling longgar ke paling ketat; tombol urutan membaliknya.   */
+/* angkanya dan selalu menyebut tanggal rilisnya. Sejak v2.71       */
+/* bagian ini hidup di tab "Data Pelamar" dan urutannya menjadi     */
+/* filter segmented: Semua (22 instansi, longgar ke ketat),         */
+/* Paling longgar (10 terlonggar), Paling ketat (10 terketat).      */
 /* ------------------------------------------------------------------ */
 function BagianDataPelamar() {
-  const [arah, setArah] = useState<'longgar' | 'ketat'>('longgar')
+  const [filter, setFilter] = useState<'semua' | 'longgar' | 'ketat'>(
+    'semua',
+  )
   const daftar =
-    arah === 'longgar'
-      ? PELAMAR_TERURUT_LONGGAR
-      : [...PELAMAR_TERURUT_LONGGAR].reverse()
+    filter === 'ketat'
+      ? [...PELAMAR_TERURUT_LONGGAR].reverse().slice(0, 10)
+      : filter === 'longgar'
+        ? PELAMAR_TERURUT_LONGGAR.slice(0, 10)
+        : PELAMAR_TERURUT_LONGGAR
   return (
     <Card className="p-5" id="formasi-pelamar">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1483,11 +1489,12 @@ function BagianDataPelamar() {
         </div>
         <div
           role="group"
-          aria-label="Urutan persaingan instansi"
+          aria-label="Filter persaingan instansi"
           className="flex items-center gap-1 rounded-xl border border-line bg-white p-1"
         >
           {(
             [
+              { kunci: 'semua', label: 'Semua' },
               { kunci: 'longgar', label: 'Paling longgar' },
               { kunci: 'ketat', label: 'Paling ketat' },
             ] as const
@@ -1495,10 +1502,10 @@ function BagianDataPelamar() {
             <button
               key={t.kunci}
               type="button"
-              aria-pressed={arah === t.kunci}
-              onClick={() => setArah(t.kunci)}
+              aria-pressed={filter === t.kunci}
+              onClick={() => setFilter(t.kunci)}
               className={
-                arah === t.kunci
+                filter === t.kunci
                   ? 'min-h-[48px] rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-extrabold text-white'
                   : 'min-h-[48px] rounded-lg px-3 py-1.5 text-sm font-extrabold text-ink/60 hover:text-primary-700'
               }
@@ -1663,6 +1670,17 @@ export function FormasiPage() {
   const [halaman, setHalaman] = useState(1)
   /** Tampilan hasil (v2.16): daftar kartu atau peta provinsi. */
   const [tampilan, setTampilan] = useState<'daftar' | 'peta'>('daftar')
+  /** Tab halaman (v2.71): "cari" = pencarian + daftar formasi,
+   * "pelamar" = data pelamar per instansi. Mengikuti pola tab
+   * app ini (AuthPage): state biasa tanpa penyimpanan tab
+   * terakhir, jadi halaman selalu dibuka dari tab Cari Formasi. */
+  const [tab, setTab] = useState<'cari' | 'pelamar'>('cari')
+  /** Tab yang benar-benar tampil: selama data yang dimuat masih
+   * data contoh, tab Data Pelamar belum ada (gerbang yang sama
+   * seperti bagian pelamar di v2.69), jadi yang tampil selalu
+   * tab cari. */
+  const tabEfektif: 'cari' | 'pelamar' =
+    !isContoh && tab === 'pelamar' ? 'pelamar' : 'cari'
   /** Provinsi yang sedang disorot di peta (arahan kursor atau
    * fokus papan ketik), untuk baris keterangan di bawah peta
    * (v2.39). */
@@ -2048,11 +2066,51 @@ export function FormasiPage() {
           ramping ini pintu masuknya. */}
       <KartuPintuInfoCpns />
 
-      {/* Data pelamar per instansi (v2.69): hanya tampil saat data
-          formasi resmi yang dimuat, karena angka rilis BKN ini
-          merujuk instansi resmi 2026, bukan data contoh. */}
-      {!isContoh && <BagianDataPelamar />}
+      {/* Tab halaman (v2.71): data pelamar per instansi (v2.69)
+          dulu duduk di atas daftar formasi sehingga pengguna
+          scroll jauh sebelum bisa mencari. Sekarang halaman ini
+          dua tab: Cari Formasi (bawaan) dan Data Pelamar. Bilah
+          tab hanya tampil saat data formasi resmi yang dimuat,
+          gerbang yang sama seperti bagian pelamar di v2.69,
+          karena angka rilis BKN merujuk instansi resmi 2026,
+          bukan data contoh. */}
+      {!isContoh && (
+        <div
+          role="tablist"
+          aria-label="Bagian halaman Formasi"
+          className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-white p-1"
+        >
+          {(
+            [
+              { kunci: 'cari', label: 'Cari Formasi' },
+              { kunci: 'pelamar', label: 'Data Pelamar' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.kunci}
+              type="button"
+              role="tab"
+              aria-selected={tabEfektif === t.kunci}
+              onClick={() => setTab(t.kunci)}
+              className={
+                tabEfektif === t.kunci
+                  ? 'min-h-[48px] rounded-xl bg-primary-600 px-4 py-2 text-sm font-extrabold text-white'
+                  : 'min-h-[48px] rounded-xl px-4 py-2 text-sm font-extrabold text-ink/60 hover:text-primary-700'
+              }
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
 
+      {/* Isi tab Data Pelamar: persis bagian persaingan v2.69. */}
+      {tabEfektif === 'pelamar' && <BagianDataPelamar />}
+
+      {/* Isi tab Cari Formasi: banner contoh, bilah profil,
+          kartu filter, dan hasil, persis seperti sebelum v2.71. */}
+      {tabEfektif === 'cari' && (
+        <>
       {/* Banner beta + data contoh. Sengaja mencolok dan eksplisit:
           pengguna tidak boleh mengira data contoh ini formasi resmi. */}
       {isContoh && (
@@ -2609,6 +2667,8 @@ export function FormasiPage() {
             </button>
           </span>
         </div>
+      )}
+        </>
       )}
 
       {tampilBanding && formasiBanding.length > 0 && (
